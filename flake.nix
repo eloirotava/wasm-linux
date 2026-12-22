@@ -162,7 +162,8 @@
         default = site;
       };
 
-      checks.${system}.namespaces = escopo.vm-test.installedTest {
+      checks.${system} = {
+        namespaces = escopo.vm-test.installedTest {
         name = "caixas-namespaces";
         init = ./testes/namespaces.sh;
         contents = base;
@@ -170,7 +171,7 @@
       };
 
       # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
-      checks.${system}.cloudflared = escopo.vm-test.installedTest {
+      cloudflared = escopo.vm-test.installedTest {
         name = "caixas-cloudflared";
         init = ./testes/cloudflared.sh;
         contents = [
@@ -179,6 +180,7 @@
         ];
         files."/bin/cloudflared-testes" = "${cloudflared.testes}/bin/cloudflared-testes";
         cpus = 2;
+      };
       };
     };
 }
