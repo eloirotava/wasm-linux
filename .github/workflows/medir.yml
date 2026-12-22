@@ -1,39 +1,63 @@
-# Experimento: quanto custa emular a máquina riscv64 inteira (kernel incluso)?
+# Experimento: a mesma carga em máquinas diferentes, no mesmo Chrome.
 name: medir
 on:
   push:
     branches: [medir-sistema-completo]
 permissions:
   contents: read
+  actions: read
 jobs:
-  tinyemu:
+  medir:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [nativo, lowland, v86, qemu-riscv64, qemu-amd64]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      M: ${{ matrix.maquina }}
     steps:
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - name: Ferramentas
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - if: matrix.maquina == 'nativo'
+        run: |
+          docker pull -q alpine:latest
+          t() { n=$1; shift; s=$(date +%s.%N); docker exec a sh -c "$1" >/dev/null; f=$(date +%s.%N); echo "| nativo | $n | $(echo "$f - $s" | bc) s |"; }
+          docker run -d --name a alpine sleep 600
+          t vazio true
+          t "100 processos" 'i=0; while [ $i -lt 100 ]; do /bin/ls / >/dev/null; i=$((i+1)); done'
+          t "sha256 de 16 MB" 'dd if=/dev/zero bs=1M count=16 2>/dev/null | sha256sum'
+          t "laço no awk" "awk 'BEGIN{for(i=0;i<1000000;i++)s+=i%7;print s}'"
+      - if: matrix.maquina == 'lowland'
+        run: |
+          r=$(gh run list -w build.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$r" -n site -D pagina
+      - if: matrix.maquina == 'v86'
+        run: |
+          mkdir pagina; cp medir/v86.html pagina/index.html; cd pagina
+          gh release download latest -R copy/v86 -p libv86.js -p v86.wasm
+          for b in seabios.bin vgabios.bin; do curl -fsSLO "https://raw.githubusercontent.com/copy/v86/master/bios/$b"; done
+          curl -fsSL -o alpine.iso https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/alpine-virt-3.25.1-x86.iso
+      - if: startsWith(matrix.maquina, 'qemu')
+        uses: docker/setup-qemu-action@v3
+      - if: startsWith(matrix.maquina, 'qemu')
+        uses: docker/setup-buildx-action@v3
+      - if: startsWith(matrix.maquina, 'qemu')
         run: |
           gh release download v0.8.5 -R container2wasm/container2wasm -p '*linux-amd64.tar.gz' -p SHA256SUMS
           sha256sum -c --ignore-missing SHA256SUMS
-          mkdir bin && tar -xzf container2wasm-*.tar.gz -C bin
-          gh release download -R bytecodealliance/wasmtime -p 'wasmtime-v*-x86_64-linux.tar.xz'
-          tar -xJf wasmtime-v*-x86_64-linux.tar.xz --strip-components=1 -C bin
-          echo "$PWD/bin" >> "$GITHUB_PATH"
-      - name: Converter o Alpine riscv64
+          mkdir bin && tar -xzf container2wasm-*.tar.gz -C bin; export PATH="$PWD/bin:$PATH"
+          a=${M#qemu-}; mkdir pagina
+          docker pull -q --platform "linux/$a" alpine:latest
+          c2w --to-js --target-arch="$a" alpine:latest pagina/ >c2w.log 2>&1 || { tail -60 c2w.log; exit 1; }
+          curl -fsSL https://raw.githubusercontent.com/container2wasm/container2wasm/v0.8.5/examples/emscripten-simple/htdocs/index.html |
+            sed 's/const xterm = new Terminal();/const xterm = new Terminal(); window.terminal = xterm;/' > pagina/index.html
+          grep -c window.terminal pagina/index.html; ls -l pagina
+      - if: matrix.maquina != 'nativo'
         run: |
-          docker pull -q --platform linux/riscv64 riscv64/alpine:latest
-          c2w --target-arch=riscv64 riscv64/alpine:latest alpine.wasm
-          ls -l alpine.wasm
-          wasmtime compile alpine.wasm -o alpine.cwasm
-      - name: Medir
-        run: |
-          roda() { wasmtime run --allow-precompiled alpine.cwasm "$@"; }
-          echo "== partida"; time roda uname -a
-          echo "== 200 processos"; time roda sh -c 'i=0; while [ $i -lt 200 ]; do /bin/true; i=$((i+1)); done'
-          echo "== sha256 de 32 MB"; time roda sh -c 'dd if=/dev/zero bs=1M count=32 2>/dev/null | sha256sum'
-          echo "== o mesmo, x86 nativo"; docker pull -q alpine:latest
-          time docker run --rm alpine sh -c 'dd if=/dev/zero bs=1M count=32 2>/dev/null | sha256sum'
-          echo "== namespaces"; roda sh -c 'ls /proc/self/ns; unshare -p -f sh -c "echo pid=\$\$"' || true
+          node servir.js pagina 8080 & sleep 1
+          node medir/medir.mjs "$M" http://127.0.0.1:8080/

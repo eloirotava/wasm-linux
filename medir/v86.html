@@ -1,0 +1,13 @@
+<!doctype html><script src="libv86.js"></script><script>
+let texto = "";
+const e = new V86({ wasm_path: "v86.wasm", bios: { url: "seabios.bin" }, vga_bios: { url: "vgabios.bin" },
+  cdrom: { url: "alpine.iso" }, memory_size: 512 << 20, autostart: true, disable_keyboard: true });
+let entrou = false;
+e.add_listener("serial0-output-byte", (b) => {
+  texto += String.fromCharCode(b);
+  if (!entrou && texto.endsWith("login: ")) { entrou = true; e.serial0_send("root\n"); }
+});
+window.terminal = { input: (s) => e.serial0_send(s), buffer: { active: {
+  get length() { return this.l().length; }, l: () => texto.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").split(/\r*\n/),
+  getLine(i) { const s = this.l()[i]; return { translateToString: () => s.trimEnd() }; } } } };
+</script>
