@@ -42,9 +42,16 @@
         escopo.util-linux
       ];
 
-      rootfs = escopo.mkImage {
+      htop = pkgs.callPackage ./pacotes/htop.nix { inherit (escopo) stdenv ncurses; };
+
+      # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
+      # para o disco que fica no navegador.
+      imagem = {
         name = "caixas-rootfs";
-        packages = base ++ [ escopo.ca-certificates ];
+        packages = base ++ [
+          escopo.ca-certificates
+          htop
+        ];
         files = {
           "/etc/profile" = ./web/profile;
           "/etc/passwd" = pkgs.writeText "passwd" "root:x:0:0:root:/root:/bin/sh\n";
@@ -59,6 +66,14 @@
         links."/etc/resolv.conf" = "../proc/net/pnp";
         links."/etc/mtab" = "../proc/self/mounts";
       };
+      rootfs = escopo.mkImage imagem;
+      disco = escopo.mkImage (
+        imagem
+        // {
+          format = "ext4";
+          size = "1G";
+        }
+      );
 
       xterm = pkgs.fetchurl {
         url = "https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz";
@@ -83,12 +98,15 @@
         done
         cp ${./web/index.html} $out/index.html
         cp ${./web/rede.js} $out/rede.js
+        cp ${./web/disco.js} $out/disco.js
+        cp ${./web/disco-worker.js} $out/disco-worker.js
         cp ${rootfs} $out/rootfs.erofs
+        gzip -9 -n < ${disco} > $out/rootfs.ext4.gz
       '';
     in
     {
       packages.${system} = {
-        inherit rootfs site;
+        inherit htop rootfs site;
         kernel = escopo.linux;
         default = site;
       };

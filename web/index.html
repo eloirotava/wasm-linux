@@ -7,7 +7,11 @@
     <link rel="stylesheet" href="./xterm/xterm.css" />
     <style>
       html, body { height: 100%; margin: 0; background: #000; }
-      #terminal { height: 100%; }
+      body { display: flex; flex-direction: column; }
+      #barra { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 8px;
+        font: 13px system-ui, sans-serif; color: #bbb; background: #1c1c1c; }
+      #estado { flex: 1 1 12em; }
+      #terminal { flex: 1; min-height: 0; }
     </style>
     <script type="importmap">
       {
@@ -19,6 +23,13 @@
     </script>
   </head>
   <body>
+    <div id="barra">
+      <span id="estado" role="status">ligando…</span>
+      <button id="baixar" disabled>Baixar cópia</button>
+      <button id="restaurar" disabled>Restaurar cópia</button>
+      <button id="apagar" disabled>Apagar disco</button>
+      <input id="arquivo" type="file" accept=".gz" hidden />
+    </div>
     <div id="terminal"></div>
     <script type="module">
       import { Terminal } from "./xterm/xterm.mjs";
@@ -26,6 +37,7 @@
       import { bootLinux } from "lowland";
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
       import { relay, temRelay } from "./rede.js";
+      import { abrirDisco, apagarDisco, copiaDoDisco, restaurarDisco } from "./disco.js";
 
       const term = new Terminal({ convertEol: true, fontFamily: "monospace" });
       window.terminal = term;
@@ -42,9 +54,32 @@
         throw new Error("faltam os cabeçalhos COOP/COEP; use o servir.js");
       }
 
-      const resposta = await fetch("./rootfs.erofs");
-      if (!resposta.ok) throw new Error(`rootfs: HTTP ${resposta.status}`);
-      const cpus = Number(new URLSearchParams(location.search).get("cpus"));
+      const parametros = new URLSearchParams(location.search);
+      const cpus = Number(parametros.get("cpus"));
+      const elemento = (id) => document.getElementById(id);
+      const estado = (texto) => (elemento("estado").textContent = texto);
+
+      let disco;
+      let motivo = "a pedido";
+      if (!parametros.has("temporario")) {
+        try {
+          estado("abrindo o disco…");
+          disco = await abrirDisco(new URL("./rootfs.ext4.gz", location.href).href);
+          // Sem isto o navegador pode apagar o disco quando faltar espaço.
+          void navigator.storage.persist?.().catch(() => {});
+        } catch (e) {
+          console.warn(e);
+          motivo = e.name === "NoModificationAllowedError" ? "disco aberto em outra aba" : e.message;
+        }
+      }
+      let imagem;
+      if (disco) {
+        imagem = { path: "/", source: disco.armazenamento, type: "ext4", options: "commit=1" };
+      } else {
+        const resposta = await fetch("./rootfs.erofs");
+        if (!resposta.ok) throw new Error(`rootfs: HTTP ${resposta.status}`);
+        imagem = new Uint8Array(await resposta.arrayBuffer());
+      }
 
       // Sem relay, só HTTP sai: a página refaz cada pedido como fetch() HTTPS,
       // e o destino precisa permitir CORS.
@@ -52,12 +87,63 @@
         ? relay
         : hostFetchNetwork({ fetch: (pedido) => fetch(pedido) });
       const linux = await bootLinux({
-        image: new Uint8Array(await resposta.arrayBuffer()),
+        image: imagem,
         cpus: cpus || Math.min(navigator.hardwareConcurrency, 4),
         network: createNetwork(saida),
       });
       window.linux = linux;
       await linux.run(["hostname", "caixas"]);
+      if (disco) {
+        // Fechar a aba é como puxar a tomada: manda gravar logo.
+        await linux.run(["sh", "-c",
+          "for i in expire writeback; do echo 50 > /proc/sys/vm/dirty_${i}_centisecs; done"]);
+        estado("disco salvo neste navegador");
+        ligarBotoes();
+      } else {
+        estado(`disco temporário (${motivo}): some ao recarregar`);
+      }
+
+      function ligarBotoes() {
+        const botoes = ["baixar", "restaurar", "apagar"].map(elemento);
+        const comMaquinaDesligada = async (texto, acao) => {
+          for (const botao of botoes) botao.disabled = true;
+          try {
+            estado("desligando a máquina…");
+            await linux.shutdown();
+            estado(texto);
+            await acao();
+          } catch (e) {
+            estado("falhou; recarregue a página para ligar de novo");
+            throw e;
+          }
+        };
+        elemento("baixar").onclick = () =>
+          comMaquinaDesligada("compactando a cópia…", async () => {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(await copiaDoDisco());
+            link.download = "caixas-disco.ext4.gz";
+            link.click();
+            estado("cópia pronta; recarregue a página para ligar de novo");
+          });
+        elemento("restaurar").onclick = () => elemento("arquivo").click();
+        elemento("arquivo").onchange = ({ target }) => {
+          const [arquivo] = target.files;
+          target.value = "";
+          if (!arquivo || !confirm(`Trocar o disco atual por ${arquivo.name}?`)) return;
+          void comMaquinaDesligada("restaurando a cópia…", async () => {
+            await restaurarDisco(arquivo);
+            location.reload();
+          });
+        };
+        elemento("apagar").onclick = () => {
+          if (!confirm("Apagar o disco e tudo o que está nele?")) return;
+          void comMaquinaDesligada("apagando…", async () => {
+            await apagarDisco();
+            location.reload();
+          });
+        };
+        for (const botao of botoes) botao.disabled = false;
+      }
 
       const shell = await linux.spawn(["sh", "-l"], {
         cwd: "/root",
