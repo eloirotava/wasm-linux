@@ -19,6 +19,7 @@ ele não publica binários para wasm, e os pacotes vêm do repositório da Lowla
 - [ ] 3. Internet nos containers: NAT no kernel (o relay por
       WebSocket já atende a máquina principal)
 - [x] 4. Disco persistente no navegador (OPFS)
+- [x] 5. Área de trabalho: servidor X, IceWM e terminal
 
 ## Usar
 
@@ -42,6 +43,14 @@ atualizam com `apk upgrade`.
 o `wg` e o [cloudflared-rs](https://github.com/eloirotava/cloudflared-rs). O
 WireGuard está ligado no kernel.
 
+O botão "Área de trabalho" liga um IceWM. Na primeira vez a página instala no
+disco o pacote gráfico (12 MB). Não há placa de vídeo no kernel: o Xvfb leva um
+driver pequeno (`pacotes/x11/pagina.c`) que manda por stdout os retângulos
+alterados e recebe mouse e teclado por stdin; `web/tela.js` desenha num canvas.
+O teclado é o brasileiro (ABNT2). Como wasm não tem `fork()`, o servidor, o
+IceWM e o st abrem programas com `posix_spawn()`. O tamanho da tela é o da janela
+do navegador na hora de ligar.
+
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
 `RELAY_UDP` (`ip:porta` ou `*:porta`, separados por vírgula; o padrão é
@@ -56,3 +65,4 @@ HTTP via `fetch()`, sujeito a CORS.
     nix build .#site
     nix build .#checks.x86_64-linux.namespaces
     node testes/pagina.mjs http://127.0.0.1:8080/   # com o servir.js no ar
+    PASSOS=$(cat testes/tela.passos.json) node --experimental-websocket testes/tela.mjs http://127.0.0.1:8080/
