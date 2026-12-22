@@ -1,4 +1,6 @@
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# O curl do repositório não acha os certificados sozinho.
+export SSL_CERT_FILE=/etc/ssl/cert.pem
 PS1='\u@\h:\w\$ '
 echo "$(uname -sr) $(uname -m)"
 echo "apk add <pacote> instala; unshare cria namespaces."

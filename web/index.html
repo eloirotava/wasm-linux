@@ -25,6 +25,7 @@
       import { FitAddon } from "./xterm/addon-fit.mjs";
       import { bootLinux } from "lowland";
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
+      import { relay, temRelay } from "./rede.js";
 
       const term = new Terminal({ convertEol: true, fontFamily: "monospace" });
       window.terminal = term;
@@ -47,10 +48,13 @@
 
       // Sem relay, só HTTP sai: a página refaz cada pedido como fetch() HTTPS,
       // e o destino precisa permitir CORS.
+      const saida = (await temRelay())
+        ? relay
+        : hostFetchNetwork({ fetch: (pedido) => fetch(pedido) });
       const linux = await bootLinux({
         image: new Uint8Array(await resposta.arrayBuffer()),
         cpus: cpus || Math.min(navigator.hardwareConcurrency, 4),
-        network: createNetwork(hostFetchNetwork({ fetch: (pedido) => fetch(pedido) })),
+        network: createNetwork(saida),
       });
       window.linux = linux;
       await linux.run(["hostname", "caixas"]);

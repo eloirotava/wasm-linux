@@ -44,7 +44,7 @@
 
       rootfs = escopo.mkImage {
         name = "caixas-rootfs";
-        packages = base;
+        packages = base ++ [ escopo.ca-certificates ];
         files = {
           "/etc/profile" = ./web/profile;
           "/etc/passwd" = pkgs.writeText "passwd" "root:x:0:0:root:/root:/bin/sh\n";
@@ -57,6 +57,7 @@
         };
         # O kernel escreve ali o servidor de nomes que recebe em ip=.
         links."/etc/resolv.conf" = "../proc/net/pnp";
+        links."/etc/mtab" = "../proc/self/mounts";
       };
 
       xterm = pkgs.fetchurl {
@@ -81,6 +82,7 @@
           rm -r package
         done
         cp ${./web/index.html} $out/index.html
+        cp ${./web/rede.js} $out/rede.js
         cp ${rootfs} $out/rootfs.erofs
       '';
     in

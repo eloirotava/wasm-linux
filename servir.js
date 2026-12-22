@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Serve a página com os cabeçalhos que SharedArrayBuffer exige.
+// Também liga o relay de rede.
 // uso: node servir.js [pasta] [porta]   (só em 127.0.0.1)
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const relay = require("./relay.js");
 
 const raiz = path.resolve(process.argv[2] ?? "site");
 const porta = Number(process.argv[3] ?? 8080);
@@ -13,7 +15,10 @@ const tipos = {
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".wasm": "application/wasm",
 };
 
-http.createServer((req, res) => {
+const servidor = http.createServer((req, res) => {
+  if (req.url.startsWith("/rede/")) {
+    return relay.responder(req, res).catch(() => res.writeHead(400).end());
+  }
   let nome;
   try {
     nome = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -33,4 +38,6 @@ http.createServer((req, res) => {
     });
     fs.createReadStream(arquivo).pipe(res);
   });
-}).listen(porta, "127.0.0.1", () => console.log(`http://127.0.0.1:${porta}/`));
+});
+relay.ligar(servidor);
+servidor.listen(porta, "127.0.0.1", () => console.log(`http://127.0.0.1:${porta}/`));

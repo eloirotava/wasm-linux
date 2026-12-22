@@ -16,20 +16,26 @@ ele não publica binários para wasm, e os pacotes vêm do repositório da Lowla
 
 - [x] 1. Shell no navegador, com namespaces, veth e bridge no kernel
 - [ ] 2. Comando `caixa`: criar, entrar, parar, remover
-- [ ] 3. Internet nos containers: NAT no kernel e relay por WebSocket
+- [ ] 3. Internet nos containers: NAT no kernel (o relay por
+      WebSocket já atende a máquina principal)
 - [ ] 4. Disco persistente no navegador (OPFS)
 
 ## Usar
 
 Baixe o artefato `site` da última execução em Actions e rode:
 
+    npm install
     node servir.js site 8080
 
 Abra `http://127.0.0.1:8080/`. É preciso Chrome ou Edge 137+, Firefox 131+ ou
 Safari 18.4+. `?cpus=2` limita os processadores da máquina.
 
-Por enquanto só HTTP sai da máquina, refeito pela página como `fetch()`; o
-destino precisa permitir CORS.
+O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
+WebSocket, e o DNS passa por HTTP. UDP e ICMP não saem, então `ping` para fora
+não responde. Endereços de redes internas são recusados. Quem alcança o relay
+sai pelo IP dele; por isso ele só escuta em 127.0.0.1, e publicá-lo exige um
+proxy com senha. Sem relay (só arquivos estáticos), a página cai para
+HTTP via `fetch()`, sujeito a CORS.
 
 ## Compilar
 

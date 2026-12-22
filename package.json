@@ -1,0 +1,7 @@
+{
+  "name": "wasm-caixas",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "start": "node servir.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}
