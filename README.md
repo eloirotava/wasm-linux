@@ -1,4 +1,4 @@
-# wasm-caixas
+# wasm-linux
 
 Containers no estilo LXC dentro de um kernel Linux compilado para WebAssembly.
 Não há emulação de CPU: o kernel é um módulo wasm e cada processo também.
