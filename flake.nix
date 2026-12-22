@@ -48,6 +48,22 @@
                   patch -p1 -d $out < ${lowland}/distro/by-name/rust-compat/mio-wasm32-linux.patch
                 '';
               }
+              # O Tokio trata todo wasm como se não houvesse sistema por baixo.
+              {
+                alias = "tokio_1_53_1";
+                package = "tokio";
+                path = pkgs.runCommand "tokio-1.53.1-wasm32-linux" { } ''
+                  tar -xzf ${
+                    pkgs.fetchurl {
+                      url = "https://static.crates.io/crates/tokio/tokio-1.53.1.crate";
+                      sha256 = "202caea871b69668250d242070849eb495be178ed697a3e98aebce5bc81a0bed";
+                    }
+                  }
+                  mv tokio-1.53.1 $out
+                  grep -rl 'target_family = "wasm"' $out/Cargo.toml $out/src | xargs sed -i \
+                    's/target_family = "wasm"/all(target_family = "wasm", not(target_os = "linux"))/g'
+                '';
+              }
             ];
           };
           linux = prev.linux.overrideAttrs (old: {
