@@ -30,9 +30,10 @@
 
       escopo = lowland.legacyPackages.${system}.overrideScope (
         _final: prev: {
-          # A Lowland adapta o mio até a 1.2.0; o mesmo remendo serve na 1.2.2.
+          # Só o que o cloudflared-rs usa: o catálogo inteiro puxa a fonte do
+          # kernel. A Lowland adapta o mio até a 1.2.0; o remendo serve na 1.2.2.
           rust-crate-patches = prev.rust-crate-patches // {
-            entries = prev.rust-crate-patches.entries ++ [
+            entries = builtins.filter (e: e.package == "libc") prev.rust-crate-patches.entries ++ [
               {
                 alias = "mio_1_2_2";
                 package = "mio";
