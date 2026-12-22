@@ -14,7 +14,7 @@ ele não publica binários para wasm, e os pacotes vêm do repositório da Lowla
 
 ## Etapas
 
-- [ ] 1. Shell no navegador, com namespaces, veth e bridge no kernel
+- [x] 1. Shell no navegador, com namespaces, veth e bridge no kernel
 - [ ] 2. Comando `caixa`: criar, entrar, parar, remover
 - [ ] 3. Internet nos containers: NAT no kernel e relay por WebSocket
 - [ ] 4. Disco persistente no navegador (OPFS)

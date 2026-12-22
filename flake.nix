@@ -47,6 +47,8 @@
         packages = base;
         files = {
           "/etc/profile" = ./web/profile;
+          "/etc/passwd" = pkgs.writeText "passwd" "root:x:0:0:root:/root:/bin/sh\n";
+          "/etc/group" = pkgs.writeText "group" "root:x:0:\n";
           "/root/.keep" = pkgs.writeText "keep" "";
           "/etc/apk/keys/site.rsa.pub" = "${lowland}/apps/site/keys/site.rsa.pub";
           "/etc/apk/repositories" = pkgs.writeText "repositories" ''
