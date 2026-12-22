@@ -68,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alvo: [site, namespaces]
+        alvo: [site, namespaces, cloudflared]
     steps:
       - uses: actions/checkout@v6
       - uses: nixbuild/nix-quick-install-action@v35
@@ -80,9 +80,9 @@ jobs:
           key: ${{ needs.kernel.outputs.chave }}
           fail-on-cache-miss: true
       - run: nix copy --all --no-check-sigs --from file:///tmp/kernel
-      - if: matrix.alvo == 'namespaces'
-        name: Teste dos namespaces
-        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.namespaces
+      - if: matrix.alvo != 'site'
+        name: Teste na máquina wasm
+        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.${{ matrix.alvo }}
       - if: matrix.alvo == 'site'
         name: Página
         run: |

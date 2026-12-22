@@ -4,6 +4,10 @@
   # Commit do tombl/distro#304: o par testado do kernel com namespaces
   # (tombl/linux#90). Kernel e biblioteca JavaScript precisam andar juntos.
   inputs.lowland.url = "github:tombl/distro/f42ad67d481b795888f987cff44d62a8abf14165";
+  inputs.cloudflared-rs = {
+    url = "github:eloirotava/cloudflared-rs/62b6c7dfd0fab5794ed4da06b4bbebf092ba4e14";
+    flake = false;
+  };
   inputs.nixpkgs.follows = "lowland/nixpkgs";
 
   nixConfig = {
@@ -14,13 +18,37 @@
   };
 
   outputs =
-    { nixpkgs, lowland, ... }:
+    {
+      nixpkgs,
+      lowland,
+      cloudflared-rs,
+      ...
+    }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
 
       escopo = lowland.legacyPackages.${system}.overrideScope (
         _final: prev: {
+          # A Lowland adapta o mio até a 1.2.0; o mesmo remendo serve na 1.2.2.
+          rust-crate-patches = prev.rust-crate-patches // {
+            entries = prev.rust-crate-patches.entries ++ [
+              {
+                alias = "mio_1_2_2";
+                package = "mio";
+                path = pkgs.runCommand "mio-1.2.2-wasm32-linux" { } ''
+                  tar -xzf ${
+                    pkgs.fetchurl {
+                      url = "https://static.crates.io/crates/mio/mio-1.2.2.crate";
+                      sha256 = "30d65c71f1ce40ab09135ce117d742b9f8a19ff91a41a8b57ed50bc2de59c427";
+                    }
+                  }
+                  mv mio-1.2.2 $out
+                  patch -p1 -d $out < ${lowland}/distro/by-name/rust-compat/mio-wasm32-linux.patch
+                '';
+              }
+            ];
+          };
           linux = prev.linux.overrideAttrs (old: {
             postPatch = (old.postPatch or "") + ''
               cat ${./kernel.config} >> arch/wasm/configs/defconfig
@@ -43,6 +71,24 @@
       ];
 
       htop = pkgs.callPackage ./pacotes/htop.nix { inherit (escopo) stdenv ncurses; };
+
+      cloudflared = escopo.rustPlatform.buildRustPackage {
+        pname = "cloudflared-rs";
+        version = "0.1.0";
+        src = cloudflared-rs;
+        cargoLock.lockFile = "${cloudflared-rs}/Cargo.lock";
+        # Os testes só rodam na máquina wasm; aqui são compilados e guardados.
+        outputs = [
+          "out"
+          "testes"
+        ];
+        postInstall = ''
+          teste=$(find target -path '*deps/cloudflared_rs-*' -type f ! -name '*.d' -newer Cargo.toml \
+            -exec grep -lq quic_loopback_round_trip {} \; -print | head -1)
+          [ -n "$teste" ] || { find target -path '*deps/cloudflared*'; exit 1; }
+          install -Dm755 "$teste" $testes/bin/cloudflared-testes
+        '';
+      };
 
       # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
       # para o disco que fica no navegador.
@@ -106,7 +152,12 @@
     in
     {
       packages.${system} = {
-        inherit htop rootfs site;
+        inherit
+          cloudflared
+          htop
+          rootfs
+          site
+          ;
         kernel = escopo.linux;
         default = site;
       };
@@ -115,6 +166,18 @@
         name = "caixas-namespaces";
         init = ./testes/namespaces.sh;
         contents = base;
+        cpus = 2;
+      };
+
+      # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
+      checks.${system}.cloudflared = escopo.vm-test.installedTest {
+        name = "caixas-cloudflared";
+        init = ./testes/cloudflared.sh;
+        contents = [
+          escopo.busybox
+          cloudflared
+        ];
+        files."/bin/cloudflared-testes" = "${cloudflared.testes}/bin/cloudflared-testes";
         cpus = 2;
       };
     };
