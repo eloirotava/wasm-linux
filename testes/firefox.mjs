@@ -107,10 +107,20 @@ await ate("aplicativo em React", async () => /React/i.test(await titulo()));
 await esperar(4000);
 await foto("4-react");
 
-await firefox("Services.prefs.setStringPref('teste.perfil', 'ficou'); Services.prefs.savePrefFile(null); 'ok'");
-await esperar(3000);
+await firefox(`Services.prefs.setStringPref('teste.perfil', 'ficou');
+  PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: 'https://example.com/', title: 'teste' })
+    .then(() => { window.favoritoGravado = true; }); 'ok'`);
+await ate("favorito gravado", async () => (await firefox("String(!!window.favoritoGravado)")) === "true");
+const cookies = () => firefox("String(Services.cookies.cookies.filter(c => c.host.includes('wikipedia') && !c.isSession).length)");
+dizer("cookies da Wikipédia:", await cookies());
+if (!(await cookies() > 0)) await reprovar("a Wikipédia não deixou cookie para testar");
+await esperar(8000);
 await abrirFirefox();
 await ate("perfil depois de recarregar", async () => (await firefox("Services.prefs.getStringPref('teste.perfil', '')")) === "ficou", 5);
+await ate("cookies depois de recarregar", async () => (await cookies()) > 0, 10);
+await firefox(`PlacesUtils.bookmarks.fetch({ url: 'https://example.com/' })
+  .then((f) => { window.favorito = f?.title; }); 'ok'`);
+await ate("favorito depois de recarregar", async () => (await firefox("String(window.favorito)")) === "teste", 10);
 dizer("memória da página:", await js("performance.measureUserAgentSpecificMemory().then(m => Math.round(m.bytes / 1e6) + ' MB')"));
 const excecoes = registro.filter((linha) => linha.startsWith("EXC"));
 console.log([...new Set(excecoes)].slice(0, 5).join("\n"));

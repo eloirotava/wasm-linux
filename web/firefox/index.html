@@ -93,6 +93,23 @@
       }
       const normalizar = (nome) => nome.split("/").filter((p) => p && p !== ".").join("/");
 
+      // Esta versão guarda cookies e favoritos, mas nunca lê o prefs.js.
+      const PREFERENCIAS = `(() => {
+        const arquivo = Services.dirsvc.get("ProfD", Ci.nsIFile);
+        arquivo.append("prefs.js");
+        if (arquivo.exists()) Services.prefs.readUserPrefsFromFile(arquivo);
+        let mudou = false;
+        const vigia = { observe: () => { mudou = true; } };
+        Services.prefs.addObserver("", vigia);
+        window.vigiaDasPreferencias = vigia;
+        window.setInterval(() => {
+          if (!mudou) return;
+          mudou = false;
+          Services.prefs.savePrefFile(arquivo);
+        }, 2000);
+        return "ok";
+      })()`;
+
       async function abrir([motor, interfaceDoFirefox]) {
         elemento("abrir").hidden = true;
         estado("abrindo…");
@@ -121,6 +138,7 @@
         await gecko.init();
         URL.revokeObjectURL(motor);
         await gecko.load("chrome://browser/content/browser.xhtml");
+        await gecko.evalChrome(PREFERENCIAS);
         elemento("capa").hidden = true;
         canvas.focus();
         const ajustar = () => gecko.resize(innerWidth, innerHeight);

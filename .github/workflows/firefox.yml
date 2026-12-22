@@ -25,6 +25,7 @@ jobs:
         run: |
           node servir.js site 8080 & sleep 1
           node testes/wisp.mjs http://127.0.0.1:8080/
+          kill %1
       - name: Firefox
         run: |
           node servir.js site 8080 & sleep 1
