@@ -28,12 +28,15 @@ const ws = new WebSocket(alvo.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
 const respostas = new Map();
 const registro = [];
+const pedidos = [];
 let id = 0;
 ws.onmessage = ({ data }) => {
   const d = JSON.parse(data);
   if (d.id) return respostas.get(d.id)?.(d.result);
   if (d.method === "Runtime.exceptionThrown") {
     registro.push("EXC " + JSON.stringify(d.params.exceptionDetails).slice(0, 900));
+  } else if (d.method === "Network.requestWillBeSent") {
+    pedidos.push(d.params.request.url);
   } else if (d.method === "Runtime.consoleAPICalled") {
     registro.push(d.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 400));
   }
@@ -82,6 +85,7 @@ const titulo = () => firefox("gBrowser.selectedBrowser.contentTitle + ' | ' + gB
 
 await cmd("Runtime.enable");
 await cmd("Page.enable");
+await cmd("Network.enable");
 await cmd("Emulation.setDeviceMetricsOverride", { width: 1200, height: 760, deviceScaleFactor: 1, mobile: false });
 await abrirFirefox();
 await foto("1-aberto");
@@ -115,7 +119,12 @@ const cookies = () => firefox("String(Services.cookies.cookies.filter(c => c.hos
 dizer("cookies da Wikipédia:", await cookies());
 if (!(await cookies() > 0)) await reprovar("a Wikipédia não deixou cookie para testar");
 await esperar(8000);
+const grandes = () => pedidos.filter((u) => /gecko\.wasm|interface\.tar/.test(u)).length;
+if (grandes() !== 2) await reprovar(`esperava 2 arquivos grandes na primeira vez, vieram ${grandes()}`);
+pedidos.length = 0;
 await abrirFirefox();
+if (grandes()) await reprovar("baixou de novo os arquivos grandes");
+dizer("OK segunda vez sem baixar os arquivos grandes");
 await ate("perfil depois de recarregar", async () => (await firefox("Services.prefs.getStringPref('teste.perfil', '')")) === "ficou", 5);
 await ate("cookies depois de recarregar", async () => (await cookies()) > 0, 10);
 await firefox(`PlacesUtils.bookmarks.fetch({ url: 'https://example.com/' })

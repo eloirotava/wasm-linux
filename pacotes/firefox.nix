@@ -33,4 +33,5 @@ runCommand "firefox-wasm-${versao}" { nativeBuildInputs = [ zstd ]; } ''
   zstd -dc dist/chrome-assets.tar.zst | tar -x -C interface
   tar -C interface --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
     -c . | gzip -9 -n > $out/interface.tar.gz
+  cat $out/gecko.wasm.zst $out/interface.tar.gz | sha256sum | cut -c1-16 > $out/versao
 ''

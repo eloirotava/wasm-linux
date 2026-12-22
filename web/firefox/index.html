@@ -18,7 +18,7 @@
   <body>
     <canvas id="screen" tabindex="0"></canvas>
     <div id="capa">
-      <span id="estado" role="status">baixando…</span>
+      <span id="estado" role="status">preparando…</span>
       <button id="abrir" disabled>Abrir o Firefox</button>
     </div>
     <script type="module">
@@ -33,10 +33,18 @@
       };
       const parametros = new URLSearchParams(location.search);
 
+      // Os arquivos grandes ficam guardados e só voltam a ser baixados quando a
+      // versão muda. A versão vem sempre do servidor.
+      const GRANDES = ["gecko.wasm.zst", "interface.tar.gz"];
       const partes = new Map();
-      async function baixar(nome) {
-        const resposta = await fetch(new URL(nome, location.href));
+      async function baixar(nome, versao, guardados) {
+        const url = new URL(`${nome}?v=${versao}`, location.href).href;
+        const guardado = await guardados?.match(url);
+        if (guardado) return guardado.body;
+        const resposta = await fetch(url);
         if (!resposta.ok) throw new Error(`${nome}: HTTP ${resposta.status}`);
+        // Sem espaço para guardar, abre assim mesmo.
+        guardados?.put(url, resposta.clone()).catch((e) => console.warn(e));
         return resposta.body.pipeThrough(
           new TransformStream({
             transform(pedaco, saida) {
@@ -47,6 +55,13 @@
             },
           }),
         );
+      }
+      async function abrirGuardados(versao) {
+        const guardados = await caches.open("firefox");
+        for (const pedido of await guardados.keys()) {
+          if (!pedido.url.endsWith(`?v=${versao}`)) await guardados.delete(pedido);
+        }
+        return guardados;
       }
 
       // Lê um tar no formato ustar sem copiar os arquivos.
@@ -166,11 +181,17 @@
         });
         if (!livre) throw new Error("já está aberto em outra aba");
 
+        const resposta = await fetch(new URL("versao", location.href), { cache: "no-cache" });
+        if (!resposta.ok) throw new Error(`versao: HTTP ${resposta.status}`);
+        const versao = (await resposta.text()).trim();
+        const guardados = await abrirGuardados(versao).catch((e) => console.warn(e));
+        void navigator.storage.persist?.().catch(() => {});
+        const [motor, interfaceDoFirefox] = GRANDES.map((nome) => baixar(nome, versao, guardados));
         const prontos = await Promise.all([
-          baixar("gecko.wasm.zst")
+          motor
             .then((corpo) => new Response(corpo).blob())
             .then((blob) => URL.createObjectURL(blob)),
-          baixar("interface.tar.gz")
+          interfaceDoFirefox
             .then((corpo) =>
               new Response(corpo.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())
             .then((dados) => lerTar(new Uint8Array(dados))),
