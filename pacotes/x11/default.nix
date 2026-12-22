@@ -311,7 +311,7 @@ rec {
       cp ${./pagina.c} hw/vfb/pagina.c
       cp ${./pagina.h} hw/vfb/pagina.h
       # A musl traz o símbolo, mas em wasm não há mmap().
-      sed -i "/^subdir('test')/d" meson.build
+      sed -i "/^    subdir('test')/d" meson.build
       sed -i "s/^conf_data.set('HAVE_MMAP', .*/conf_data.set('HAVE_MMAP', false)/" include/meson.build
       sed -i "s/^conf_data.set('BUSFAULT', .*/conf_data.set('BUSFAULT', false)/" include/meson.build
     '';
@@ -375,7 +375,11 @@ rec {
     ];
     patches = [ ./icewm-sem-fork.patch ];
     # O icecursor só existe com Imlib2 ou GdkPixbuf.
-    postPatch = "sed -i '/icecursor/d' src/CMakeLists.txt";
+    postPatch = ''
+      sed -i '/icecursor/d' src/CMakeLists.txt
+      # Com prefixo "/", "//bin" seria um caminho de rede para o CMake.
+      sed -i 's#''${CMAKE_INSTALL_PREFIX}/#/#g' CMakeLists.txt
+    '';
     NIX_CFLAGS_COMPILE = avisos;
     cmakeFlags = [
       "-DPKG_CONFIG_EXECUTABLE=${pkgconf}/bin/pkg-config"
