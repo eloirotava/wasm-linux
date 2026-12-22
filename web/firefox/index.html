@@ -11,12 +11,18 @@
       #capa { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center;
         justify-items: center; gap: 1em; padding: 1em; text-align: center;
         font: 15px system-ui, sans-serif; color: #ccc; background: #1c1c1c; }
+      #baixados { position: fixed; right: 12px; bottom: 12px; z-index: 5; display: grid; gap: 6px;
+        font: 14px system-ui, sans-serif; color: #eee; }
+      #baixados div { display: flex; gap: 8px; align-items: center; padding: 8px 12px;
+        background: #1c1c1c; border: 1px solid #555; border-radius: 8px; }
+      #baixados button { padding: 0.2em 0.8em; }
       #capa[hidden] { display: none; }
       button { font: inherit; padding: 0.5em 1.5em; }
     </style>
   </head>
   <body>
     <canvas id="screen" tabindex="0"></canvas>
+    <div id="baixados"></div>
     <div id="capa">
       <span id="estado" role="status">preparando…</span>
       <button id="abrir" disabled>Abrir o Firefox</button>
@@ -127,7 +133,7 @@
       })()`;
 
       // O que o Firefox baixa vai para uma pasta que a página também enxerga, e
-      // dali para os downloads do navegador de fora.
+      // dali para onde a pessoa escolher no navegador de fora.
       const DOWNLOADS = `(() => {
         Services.prefs.setIntPref("browser.download.folderList", 2);
         Services.prefs.setStringPref("browser.download.dir", "/opfs/baixados");
@@ -161,12 +167,39 @@
         const raiz = await navigator.storage.getDirectory();
         const pasta = await raiz.getDirectoryHandle("baixados");
         for (const nome of nomes) {
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(await (await pasta.getFileHandle(nome)).getFile());
-          link.download = nome;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(link.href), 600000);
+          oferecer(nome, await (await pasta.getFileHandle(nome)).getFile());
         }
+      }
+
+      // Abre o "Salvar como" do navegador de fora. Ele só deixa logo depois de um
+      // clique; passado esse tempo, fica um botão à espera.
+      function oferecer(nome, arquivo) {
+        const linha = document.createElement("div");
+        const botao = (texto, acao) => {
+          const novo = document.createElement("button");
+          novo.textContent = texto;
+          novo.onclick = acao;
+          return novo;
+        };
+        const fechar = () => {
+          linha.remove();
+          elemento("screen").focus();
+        };
+        const salvar = async () => {
+          try {
+            const destino = await showSaveFilePicker({ suggestedName: nome });
+            linha.replaceChildren(`salvando ${nome}…`);
+            await arquivo.stream().pipeTo(await destino.createWritable());
+            fechar();
+          } catch (e) {
+            const cancelou = ["AbortError", "NotAllowedError"].includes(e.name);
+            linha.replaceChildren(cancelou ? nome : `${nome}: ${e.message}`, ...botoes);
+          }
+        };
+        const botoes = [botao("Salvar…", salvar), botao("Descartar", fechar)];
+        linha.append(nome, ...botoes);
+        elemento("baixados").append(linha);
+        if (navigator.userActivation.isActive) void salvar();
       }
 
       async function abrir([motor, interfaceDoFirefox]) {
