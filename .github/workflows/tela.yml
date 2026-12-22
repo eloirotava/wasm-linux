@@ -1,6 +1,7 @@
 name: tela
 on:
   push:
+    branches-ignore: [main]
     paths: ['testes/tela.mjs', 'testes/tela.passos.json', '.github/workflows/tela.yml']
   workflow_dispatch:
 
