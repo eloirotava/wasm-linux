@@ -8,6 +8,8 @@ const PY = (n, e) => `python3 -c 's=0
 for i in range(${n}): s+=${e}
 print(s)'`;
 const USO = [
+  ["awk, 1 milhão de somas, sem %", "awk 'BEGIN{for(i=0;i<1000000;i++)s+=i*0.5;print s}'"],
+  ["awk, 1 milhão de voltas, com %", "awk 'BEGIN{for(i=0;i<1000000;i++)s+=i%7;print s}'"],
   ["abrir o python", "python3 -c 'print(1)'"],
   ["python, 1 milhão de somas inteiras", PY(1000000, "i%7")],
   ["python, 1 milhão de contas com vírgula", PY(1000000, "i*0.5")],
@@ -15,7 +17,7 @@ const USO = [
 const CARGA = {
   v86: [
     ["(preparo)", "mkdir -p /m; mount -t iso9660 /dev/sda /m; ls /m | wc -l"],
-    ["apk add python3 (arquivos locais)", "apk add --no-network --allow-untrusted /m/*.apk | tail -1"],
+    ["apk add python3 (arquivos locais)", "apk add --no-network --allow-untrusted --force-non-repository /m/*.apk >/tmp/l; tail -1 /tmp/l; python3 -V"],
     ...USO,
     ["C, 20 milhões de contas, x87", "/m/x87"],
     ["C, 20 milhões de contas, SSE2", "/m/sse2"],
@@ -61,10 +63,11 @@ anota("até o shell", partida);
 if (partida !== null) {
   await zz(1000);
   for (const [i, [o, c]] of CARGA.entries()) {
-    await digita(`${c.replaceAll("\n", "\r")}; echo f''im${i}\r`);
-    const s = await ate(new RegExp(`^fim${i}`, "m"));
-    anota(o, s);
-    if (s === null) break;
+    await digita(`${c.replaceAll("\n", "\r")}; echo f''im${i} rc=$?\r`);
+    const s = await ate(new RegExp(`^fim${i} rc=`, "m"));
+    const ok = new RegExp(`^fim${i} rc=0`, "m").test(await tela());
+    anota(ok ? o : `${o} (FALHOU)`, s);
+    if (s === null || !ok) break;
   }
 }
 console.log(await tela());

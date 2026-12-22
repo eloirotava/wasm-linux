@@ -8,11 +8,14 @@ gcc -O2 -static -march=i686 -mfpmath=387 /medir/conta.c -o x87
 gcc -O2 -static -march=pentium4 -msse2 -mfpmath=sse /medir/conta.c -o sse2
 grep -h . /etc/alpine-release; gcc -dumpmachine; gcc -Q --help=target | grep -E -- '-march=|-mfpmath=|-msse2 '
 xorriso -as mkisofs -quiet -R -o /saida/extra.iso /x
-t() { n=$1; shift; s=$(date +%s%N); "$@" >/dev/null; f=$(date +%s%N); echo "| nativo i386 | $n | $(( (f - s) / 1000000 )) ms |"; }
+agora() { python3 -c "import time;print(int(time.time()*1000))"; }
+t() { n=$1; shift; s=$(agora); "$@" >/dev/null; f=$(agora); echo "| nativo i386 | $n | $((f - s)) ms (inclui abrir um python) |"; }
 t "abrir o python" python3 -c 'print(1)'
 t "python inteiras" python3 -c 's=0
 for i in range(1000000): s+=i%7'
 t "python vírgula" python3 -c 's=0
 for i in range(1000000): s+=i*0.5'
+t "awk sem %" awk "BEGIN{for(i=0;i<1000000;i++)s+=i*0.5;print s}"
+t "awk com %" awk "BEGIN{for(i=0;i<1000000;i++)s+=i%7;print s}"
 t x87 ./x87
 t sse2 ./sse2
