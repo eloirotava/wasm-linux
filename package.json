@@ -1,5 +1,5 @@
 {
-  "name": "wasm-caixas",
+  "name": "wasm-linux",
   "private": true,
   "license": "MIT",
   "scripts": { "start": "node servir.js" },

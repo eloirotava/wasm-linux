@@ -8,6 +8,10 @@
     url = "github:eloirotava/cloudflared-rs/62b6c7dfd0fab5794ed4da06b4bbebf092ba4e14";
     flake = false;
   };
+  inputs.wireguard-tools = {
+    url = "github:WireGuard/wireguard-tools/49ce333da02056ae7b22ee2aeb6afe8aaed79b19";
+    flake = false;
+  };
   inputs.nixpkgs.follows = "lowland/nixpkgs";
 
   nixConfig = {
@@ -22,6 +26,7 @@
       nixpkgs,
       lowland,
       cloudflared-rs,
+      wireguard-tools,
       ...
     }:
     let
@@ -30,41 +35,12 @@
 
       escopo = lowland.legacyPackages.${system}.overrideScope (
         _final: prev: {
-          # Só o que o cloudflared-rs usa: o catálogo inteiro puxa a fonte do
-          # kernel. A Lowland adapta o mio até a 1.2.0; o remendo serve na 1.2.2.
           rust-crate-patches = prev.rust-crate-patches // {
-            entries = builtins.filter (e: e.package == "libc") prev.rust-crate-patches.entries ++ [
-              {
-                alias = "mio_1_2_2";
-                package = "mio";
-                path = pkgs.runCommand "mio-1.2.2-wasm32-linux" { } ''
-                  tar -xzf ${
-                    pkgs.fetchurl {
-                      url = "https://static.crates.io/crates/mio/mio-1.2.2.crate";
-                      sha256 = "30d65c71f1ce40ab09135ce117d742b9f8a19ff91a41a8b57ed50bc2de59c427";
-                    }
-                  }
-                  mv mio-1.2.2 $out
-                  patch -p1 -d $out < ${lowland}/distro/by-name/rust-compat/mio-wasm32-linux.patch
-                '';
-              }
-              # O Tokio trata todo wasm como se não houvesse sistema por baixo.
-              {
-                alias = "tokio_1_53_1";
-                package = "tokio";
-                path = pkgs.runCommand "tokio-1.53.1-wasm32-linux" { } ''
-                  tar -xzf ${
-                    pkgs.fetchurl {
-                      url = "https://static.crates.io/crates/tokio/tokio-1.53.1.crate";
-                      sha256 = "202caea871b69668250d242070849eb495be178ed697a3e98aebce5bc81a0bed";
-                    }
-                  }
-                  mv tokio-1.53.1 $out
-                  grep -rl 'target_family = "wasm"' $out/Cargo.toml $out/src | xargs sed -i \
-                    's/target_family = "wasm"/all(target_family = "wasm", not(target_os = "linux"))/g'
-                '';
-              }
-            ];
+            entries = import ./pacotes/crates.nix {
+              inherit (nixpkgs) lib;
+              inherit pkgs lowland;
+              inherit (prev.rust-crate-patches) entries;
+            };
           };
           linux = prev.linux.overrideAttrs (old: {
             postPatch = (old.postPatch or "") + ''
@@ -89,22 +65,14 @@
 
       htop = pkgs.callPackage ./pacotes/htop.nix { inherit (escopo) stdenv ncurses; };
 
-      cloudflared = escopo.rustPlatform.buildRustPackage {
-        pname = "cloudflared-rs";
-        version = "0.1.0";
+      wg = pkgs.callPackage ./pacotes/wireguard-tools.nix {
+        inherit (escopo) stdenv;
+        src = wireguard-tools;
+      };
+
+      cloudflared = pkgs.callPackage ./pacotes/cloudflared.nix {
+        inherit (escopo) rustPlatform;
         src = cloudflared-rs;
-        cargoLock.lockFile = "${cloudflared-rs}/Cargo.lock";
-        # Os testes só rodam na máquina wasm; aqui são compilados e guardados.
-        outputs = [
-          "out"
-          "testes"
-        ];
-        postInstall = ''
-          teste=$(find target -path '*deps/cloudflared_rs-*' -type f ! -name '*.d' -newer Cargo.toml \
-            -exec grep -lq quic_loopback_round_trip {} \; -print | head -1)
-          [ -n "$teste" ] || { find target -path '*deps/cloudflared*'; exit 1; }
-          install -Dm755 "$teste" $testes/bin/cloudflared-testes
-        '';
       };
 
       # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
@@ -114,6 +82,8 @@
         packages = base ++ [
           escopo.ca-certificates
           htop
+          wg
+          cloudflared
         ];
         files = {
           "/etc/profile" = ./web/profile;
@@ -151,6 +121,7 @@
         mkdir -p $out/lowland $out/xterm
         cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
         chmod -R u+w $out
+        patch -p1 -d $out/lowland < ${./web/lowland-udp.patch}
         # A imagem é a nossa; as que vêm no pacote não são usadas.
         rm -f $out/lowland/assets/{rootfs,builder}.erofs
         for pacote in ${xterm} ${xterm-fit}; do
@@ -174,6 +145,7 @@
           htop
           rootfs
           site
+          wg
           ;
         kernel = escopo.linux;
         default = site;
@@ -181,23 +153,28 @@
 
       checks.${system} = {
         namespaces = escopo.vm-test.installedTest {
-        name = "caixas-namespaces";
-        init = ./testes/namespaces.sh;
-        contents = base;
-        cpus = 2;
-      };
-
-      # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
-      cloudflared = escopo.vm-test.installedTest {
-        name = "caixas-cloudflared";
-        init = ./testes/cloudflared.sh;
-        contents = [
-          escopo.busybox
-          cloudflared
-        ];
-        files."/bin/cloudflared-testes" = "${cloudflared.testes}/bin/cloudflared-testes";
-        cpus = 2;
-      };
+          name = "caixas-namespaces";
+          init = ./testes/namespaces.sh;
+          contents = base;
+          cpus = 2;
+        };
+        wireguard = escopo.vm-test.installedTest {
+          name = "caixas-wireguard";
+          init = ./testes/wireguard.sh;
+          contents = base ++ [ wg ];
+          cpus = 2;
+        };
+        # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
+        cloudflared = escopo.vm-test.installedTest {
+          name = "caixas-cloudflared";
+          init = ./testes/cloudflared.sh;
+          contents = [
+            escopo.busybox
+            cloudflared
+          ];
+          files."/bin/cloudflared-testes" = "${cloudflared.testes}/bin/cloudflared-testes";
+          cpus = 2;
+        };
       };
     };
 }

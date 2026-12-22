@@ -1,0 +1,33 @@
+--- a/dist/machine/network/network.js	2026-12-22 17:57:05.842161533 -0300
++++ b/dist/machine/network/network.js	2026-12-22 17:57:05.912161533 -0300
+@@ -313,7 +313,7 @@
+  * // whatever the host process can.
+  * ```
+  */
+-export function createNetwork({ connectTcp = refuse_tcp, resolveDns, } = {}) {
++export function createNetwork({ connectTcp = refuse_tcp, resolveDns, sendUdp, } = {}) {
+     const ethernet = ethernetNetwork();
+     const attachments = new Map();
+     const tcp_flows = new Map();
+@@ -804,8 +804,20 @@
+             void receive_dns(guest, datagram);
+             return;
+         }
+-        if (ip.destination !== GATEWAY_IP)
++        if (ip.destination !== GATEWAY_IP) {
++            sendUdp?.({
++                source: { hostname: guest.address, port: datagram.source_port },
++                target: { hostname: ipv4_string(ip.destination), port: datagram.destination_port },
++                payload: datagram.payload.slice(),
++                reply: (payload) => {
++                    // The guest may have left the network since.
++                    if (attachments.get(ip.source) !== guest)
++                        return;
++                    void send_ip(guest.macAddress, ip.destination, guest.ip, IpProtocol.UDP, udp_datagram(datagram.destination_port, datagram.source_port, payload));
++                },
++            });
+             return;
++        }
+         const flow = udp_flows.get(udp_key(ip.source, datagram.source_port, datagram.destination_port));
+         if (flow && (flow.controller.desiredSize ?? 0) > 0) {
+             flow.controller.enqueue(datagram.payload.slice());

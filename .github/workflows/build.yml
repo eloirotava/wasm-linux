@@ -68,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alvo: [site, namespaces, cloudflared]
+        alvo: [site, namespaces, wireguard, cloudflared]
     steps:
       - uses: actions/checkout@v6
       - uses: nixbuild/nix-quick-install-action@v35

@@ -80,4 +80,37 @@ async function connectTcp(sessao) {
   }
 }
 
-export const relay = { connectTcp, resolveDns };
+// Um WebSocket por par (porta da máquina, destino), uma mensagem por datagrama.
+// UDP pode perder pacotes: o que não cabe na fila é descartado.
+const fluxos = new Map();
+
+function sendUdp({ source, target, payload, reply }) {
+  const chave = `${source.hostname}:${source.port}>${target.hostname}:${target.port}`;
+  let fluxo = fluxos.get(chave);
+  if (!fluxo) {
+    const url = new URL("udp", base);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.searchParams.set("ip", target.hostname);
+    url.searchParams.set("porta", target.port);
+    const ws = new WebSocket(url);
+    ws.binaryType = "arraybuffer";
+    fluxo = { ws, fila: [] };
+    fluxos.set(chave, fluxo);
+    ws.onopen = () => {
+      for (const dados of fluxo.fila) ws.send(dados);
+      fluxo.fila = [];
+    };
+    ws.onmessage = ({ data }) => fluxo.reply(new Uint8Array(data));
+    // Destino recusado: guarda a recusa um pouco, para não insistir a cada pacote.
+    ws.onclose = () => setTimeout(() => fluxos.delete(chave), 1000);
+  }
+  fluxo.reply = reply;
+  const { ws, fila } = fluxo;
+  if (ws.readyState === WebSocket.CONNECTING) {
+    if (fila.length < 64) fila.push(payload);
+  } else if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 256 * 1024) {
+    ws.send(payload);
+  }
+}
+
+export const relay = { connectTcp, resolveDns, sendUdp };

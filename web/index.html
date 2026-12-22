@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>wasm-caixas</title>
+    <title>wasm-linux</title>
     <link rel="stylesheet" href="./xterm/xterm.css" />
     <style>
       html, body { height: 100%; margin: 0; background: #000; }
@@ -93,7 +93,7 @@
       });
       window.linux = linux;
       let desligando = false;
-      await linux.run(["hostname", "caixas"]);
+      await linux.run(["hostname", "wasm-linux"]);
       if (disco) {
         // Fechar a aba é como puxar a tomada: manda gravar logo.
         await linux.run(["sh", "-c",
@@ -123,7 +123,7 @@
           comMaquinaDesligada("compactando a cópia…", async () => {
             const link = document.createElement("a");
             link.href = URL.createObjectURL(await copiaDoDisco());
-            link.download = "caixas-disco.ext4.gz";
+            link.download = "wasm-linux-disco.ext4.gz";
             link.click();
             estado("cópia pronta; recarregue a página para ligar de novo");
           });

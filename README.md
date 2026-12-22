@@ -1,4 +1,4 @@
-# wasm-caixas
+# wasm-linux
 
 Containers no estilo LXC dentro de um kernel Linux compilado para WebAssembly.
 Não há emulação de CPU: o kernel é um módulo wasm e cada processo também.
@@ -38,11 +38,13 @@ uma cópia. Uma segunda aba, ou `?temporario`, usa um disco descartável. O
 kernel vem sempre da página; os programas instalados ficam no disco e se
 atualizam com `apk upgrade`.
 
-`pacotes/` tem os programas portados aqui, já instalados na imagem: por
-enquanto, o htop.
+`pacotes/` tem os programas portados aqui, já instalados na imagem: o htop
+e o `wg`. O WireGuard está ligado no kernel.
 
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
-WebSocket, e o DNS passa por HTTP. UDP e ICMP não saem, então `ping` para fora
+WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
+`RELAY_UDP` (`ip:porta` ou `*:porta`, separados por vírgula; o padrão é
+`*:7844`, do Cloudflare Tunnel). ICMP não sai, então `ping` para fora
 não responde. Endereços de redes internas são recusados. Quem alcança o relay
 sai pelo IP dele; por isso ele só escuta em 127.0.0.1, e publicá-lo exige um
 proxy com senha. Sem relay (só arquivos estáticos), a página cai para
