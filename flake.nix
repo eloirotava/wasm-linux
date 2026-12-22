@@ -69,6 +69,7 @@
       site = pkgs.runCommand "caixas-site" { } ''
         mkdir -p $out/lowland $out/xterm
         cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
+        chmod -R u+w $out
         # A imagem é a nossa; as que vêm no pacote não são usadas.
         rm -f $out/lowland/assets/{rootfs,builder}.erofs
         for pacote in ${xterm} ${xterm-fit}; do
