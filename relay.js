@@ -8,16 +8,23 @@
 // WS  /rede/tcp?ip=x&porta=n  o relay manda "ok" quando conecta. Dados vão em
 //     mensagens binárias, "fim" encerra um sentido, e a página confirma com
 //     "+n" os bytes que a máquina já aceitou.
+// WS  /rede/udp?ip=x&porta=n  uma mensagem binária por datagrama.
+//
+// UDP só sai para os destinos de RELAY_UDP, separados por vírgula, no formato
+// ip:porta ou *:porta. O padrão, *:7844, é o Cloudflare Tunnel.
 //
 // Quem alcança o relay sai para a internet pelo IP dele: não o exponha sem
 // senha. Destinos que não são da internet pública são recusados.
 const http = require("node:http");
 const net = require("node:net");
+const dgram = require("node:dgram");
 const { resolve4 } = require("node:dns/promises");
 const { WebSocketServer } = require("ws");
 
 const JANELA = 1024 * 1024; // bytes à espera de confirmação da página
 const MAX_CONEXOES = 128;
+const UDP_PARADO = 180000; // ms sem tráfego até soltar a porta
+const DESTINOS_UDP = new Set((process.env.RELAY_UDP ?? "*:7844").split(",").map((d) => d.trim()));
 
 const internos = new net.BlockList();
 for (const rede of [
@@ -39,18 +46,56 @@ function mesmaOrigem(req) {
   }
 }
 
-function conectar(ws, ip, porta) {
-  const tcp = net.connect({ host: ip, port: porta, allowHalfOpen: true });
-  let pendentes = 0;
+const udpPermitido = (ip, porta) =>
+  DESTINOS_UDP.has(`*:${porta}`) || DESTINOS_UDP.has(`${ip}:${porta}`);
+
+// A Cloudflare derruba WebSocket parado por 100 s.
+function manterVivo(ws) {
   let vivo = true;
-  const limite = setTimeout(() => tcp.destroy(new Error("tempo esgotado")), 15000);
-  // A Cloudflare derruba WebSocket parado por 100 s.
   const pulso = setInterval(() => {
     if (!vivo) return ws.terminate();
     vivo = false;
     ws.ping();
   }, 40000);
   ws.on("pong", () => (vivo = true));
+  ws.on("close", () => clearInterval(pulso));
+}
+
+function conectarUdp(ws, ip, porta) {
+  const udp = dgram.createSocket("udp4");
+  let conectado = false;
+  let fila = [];
+  const parado = setTimeout(() => ws.close(1000), UDP_PARADO);
+  // Conectado, o kernel só entrega o que vem desse destino.
+  udp.connect(porta, ip, () => {
+    conectado = true;
+    for (const dados of fila) udp.send(dados, () => {});
+    fila = [];
+  });
+  udp.on("message", (dados) => {
+    parado.refresh();
+    if (ws.bufferedAmount < JANELA) ws.send(dados);
+  });
+  udp.on("error", () => {});
+  ws.on("message", (dados, binario) => {
+    if (!binario) return ws.close(1008);
+    parado.refresh();
+    if (conectado) udp.send(dados, () => {});
+    else if (fila.length < 64) fila.push(dados);
+  });
+  manterVivo(ws);
+  ws.on("error", () => {});
+  ws.on("close", () => {
+    clearTimeout(parado);
+    udp.close();
+  });
+}
+
+function conectar(ws, ip, porta) {
+  const tcp = net.connect({ host: ip, port: porta, allowHalfOpen: true });
+  let pendentes = 0;
+  const limite = setTimeout(() => tcp.destroy(new Error("tempo esgotado")), 15000);
+  manterVivo(ws);
 
   tcp.on("connect", () => {
     clearTimeout(limite);
@@ -81,7 +126,6 @@ function conectar(ws, ip, porta) {
   ws.on("error", () => {});
   ws.on("close", () => {
     clearTimeout(limite);
-    clearInterval(pulso);
     tcp.destroy();
   });
 }
@@ -114,11 +158,13 @@ function ligar(servidor) {
     }
     const ip = url.searchParams.get("ip") ?? "";
     const porta = Number(url.searchParams.get("porta"));
-    if (url.pathname !== "/rede/tcp") return recusar("404 Not Found");
+    const udp = url.pathname === "/rede/udp";
+    if (!udp && url.pathname !== "/rede/tcp") return recusar("404 Not Found");
     if (!Number.isInteger(porta) || porta < 1 || porta > 65535) return recusar("400 Bad Request");
     if (!mesmaOrigem(req) || !permitido(ip)) return recusar("403 Forbidden");
+    if (udp && !udpPermitido(ip, porta)) return recusar("403 Forbidden");
     if (wss.clients.size >= MAX_CONEXOES) return recusar("503 Service Unavailable");
-    wss.handleUpgrade(req, socket, cabeca, (ws) => conectar(ws, ip, porta));
+    wss.handleUpgrade(req, socket, cabeca, (ws) => (udp ? conectarUdp : conectar)(ws, ip, porta));
   });
 }
 

@@ -4,6 +4,10 @@
   # Commit do tombl/distro#304: o par testado do kernel com namespaces
   # (tombl/linux#90). Kernel e biblioteca JavaScript precisam andar juntos.
   inputs.lowland.url = "github:tombl/distro/f42ad67d481b795888f987cff44d62a8abf14165";
+  inputs.wireguard-tools = {
+    url = "github:WireGuard/wireguard-tools/49ce333da02056ae7b22ee2aeb6afe8aaed79b19";
+    flake = false;
+  };
   inputs.nixpkgs.follows = "lowland/nixpkgs";
 
   nixConfig = {
@@ -14,7 +18,12 @@
   };
 
   outputs =
-    { nixpkgs, lowland, ... }:
+    {
+      nixpkgs,
+      lowland,
+      wireguard-tools,
+      ...
+    }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
@@ -44,6 +53,11 @@
 
       htop = pkgs.callPackage ./pacotes/htop.nix { inherit (escopo) stdenv ncurses; };
 
+      wg = pkgs.callPackage ./pacotes/wireguard-tools.nix {
+        inherit (escopo) stdenv;
+        src = wireguard-tools;
+      };
+
       # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
       # para o disco que fica no navegador.
       imagem = {
@@ -51,6 +65,7 @@
         packages = base ++ [
           escopo.ca-certificates
           htop
+          wg
         ];
         files = {
           "/etc/profile" = ./web/profile;
@@ -88,6 +103,7 @@
         mkdir -p $out/lowland $out/xterm
         cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
         chmod -R u+w $out
+        patch -p1 -d $out/lowland < ${./web/lowland-udp.patch}
         # A imagem é a nossa; as que vêm no pacote não são usadas.
         rm -f $out/lowland/assets/{rootfs,builder}.erofs
         for pacote in ${xterm} ${xterm-fit}; do
@@ -106,16 +122,29 @@
     in
     {
       packages.${system} = {
-        inherit htop rootfs site;
+        inherit
+          htop
+          rootfs
+          site
+          wg
+          ;
         kernel = escopo.linux;
         default = site;
       };
 
-      checks.${system}.namespaces = escopo.vm-test.installedTest {
-        name = "caixas-namespaces";
-        init = ./testes/namespaces.sh;
-        contents = base;
-        cpus = 2;
+      checks.${system} = {
+        namespaces = escopo.vm-test.installedTest {
+          name = "caixas-namespaces";
+          init = ./testes/namespaces.sh;
+          contents = base;
+          cpus = 2;
+        };
+        wireguard = escopo.vm-test.installedTest {
+          name = "caixas-wireguard";
+          init = ./testes/wireguard.sh;
+          contents = base ++ [ wg ];
+          cpus = 2;
+        };
       };
     };
 }
