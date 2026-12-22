@@ -46,24 +46,37 @@
         name = "caixas-rootfs";
         packages = base;
         files = {
-          "/init" = {
-            source = ./web/init.sh;
-            mode = "0755";
-          };
+          "/etc/profile" = ./web/profile;
+          "/root/.keep" = pkgs.writeText "keep" "";
           "/etc/apk/keys/site.rsa.pub" = "${lowland}/apps/site/keys/site.rsa.pub";
           "/etc/apk/repositories" = pkgs.writeText "repositories" ''
             http://assets.low.land/apk/wasm32/Packages.adb
           '';
-          "/etc/resolv.conf" = pkgs.writeText "resolv.conf" ''
-            nameserver 192.0.2.1
-          '';
         };
+        # O kernel escreve ali o servidor de nomes que recebe em ip=.
+        links."/etc/resolv.conf" = "../proc/net/pnp";
+      };
+
+      xterm = pkgs.fetchurl {
+        url = "https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz";
+        hash = "sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==";
+      };
+      xterm-fit = pkgs.fetchurl {
+        url = "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-0.11.0.tgz";
+        hash = "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==";
       };
 
       site = pkgs.runCommand "caixas-site" { } ''
-        mkdir -p $out/static
-        cp -rL ${escopo.apps.site.assets}/. $out/static/
-        cp -rL ${lowland}/apps/site/vendor $out/vendor
+        mkdir -p $out/lowland $out/xterm
+        cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
+        # A imagem é a nossa; as que vêm no pacote não são usadas.
+        rm -f $out/lowland/assets/{rootfs,builder}.erofs
+        for pacote in ${xterm} ${xterm-fit}; do
+          tar -xzf $pacote
+          cp package/lib/*.mjs $out/xterm/
+          [ ! -d package/css ] || cp package/css/xterm.css package/LICENSE $out/xterm/
+          rm -r package
+        done
         cp ${./web/index.html} $out/index.html
         cp ${rootfs} $out/rootfs.erofs
       '';

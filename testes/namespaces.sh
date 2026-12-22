@@ -8,6 +8,7 @@ falhou() { echo "FALHOU: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 
 mountpoint -q /proc || mount -t proc proc /proc
+mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev
 mountpoint -q /sys || mount -t sysfs sysfs /sys
 
 pid=$(unshare --fork --pid --mount-proc sh -c 'echo $$')
@@ -31,7 +32,9 @@ ligar() {
   eval "pid$1=$!"
   alvo=$!
   tentativas=0
-  while [ "$(readlink /proc/$alvo/ns/net)" = "$(readlink /proc/self/ns/net)" ]; do
+  while :; do
+    ns=$(readlink "/proc/$alvo/ns/net") || falhou "processo da caixa $1 morreu"
+    [ "$ns" = "$(readlink /proc/self/ns/net)" ] || break
     tentativas=$((tentativas + 1))
     [ "$tentativas" -lt 100 ] || falhou "namespace de rede $1 não apareceu"
     sleep 0.1

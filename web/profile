@@ -1,0 +1,4 @@
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+PS1='\u@\h:\w\$ '
+echo "$(uname -sr) $(uname -m)"
+echo "apk add <pacote> instala; unshare cria namespaces."

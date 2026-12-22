@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>wasm-caixas</title>
-    <link rel="stylesheet" href="./vendor/xterm/xterm.css" />
+    <link rel="stylesheet" href="./xterm/xterm.css" />
     <style>
       html, body { height: 100%; margin: 0; background: #000; }
       #terminal { height: 100%; }
@@ -12,10 +12,8 @@
     <script type="importmap">
       {
         "imports": {
-          "@lowland/bytes": "./static/bytes/index.js",
-          "@lowland/kernel": "./static/dist/index.js",
-          "@lowland/kernel/plugin": "./static/dist/plugin.js",
-          "@lowland/guest": "./static/guest/index.js"
+          "lowland": "./lowland/dist/index.js",
+          "lowland/machine": "./lowland/dist/machine/index.js"
         }
       }
     </script>
@@ -23,11 +21,10 @@
   <body>
     <div id="terminal"></div>
     <script type="module">
-      import { FitAddon, Terminal } from "./vendor/xterm/dist.js";
-      import { createNetwork, guestAgent, hostFetchNetwork } from "@lowland/guest";
-      import {
-        blockDevice, bootConsole, bootMachine, consoleDevice, entropyDevice,
-      } from "@lowland/kernel";
+      import { Terminal } from "./xterm/xterm.mjs";
+      import { FitAddon } from "./xterm/addon-fit.mjs";
+      import { bootLinux } from "lowland";
+      import { createNetwork, hostFetchNetwork } from "lowland/machine";
 
       const term = new Terminal({ convertEol: true, fontFamily: "monospace" });
       window.terminal = term;
@@ -44,36 +41,35 @@
         throw new Error("faltam os cabeçalhos COOP/COEP; use o servir.js");
       }
 
-      const saida = () =>
-        new WritableStream({ write: (dados) => new Promise((ok) => term.write(dados, ok)) });
-      const entrada = new ReadableStream({
-        start: (c) => void term.onData((dados) => c.enqueue(dados)),
-      }).pipeThrough(new TextEncoderStream());
-
-      const tty = consoleDevice(entrada, saida());
-      const redimensionar = () => tty.resize(term.cols, term.rows);
-      term.onResize(redimensionar);
-      addEventListener("resize", () => fit.fit());
-      redimensionar();
-
       const resposta = await fetch("./rootfs.erofs");
       if (!resposta.ok) throw new Error(`rootfs: HTTP ${resposta.status}`);
-      const disco = new Uint8Array(await resposta.arrayBuffer());
+      const cpus = Number(new URLSearchParams(location.search).get("cpus"));
 
       // Sem relay, só HTTP sai: a página refaz cada pedido como fetch() HTTPS,
       // e o destino precisa permitir CORS.
-      const rede = createNetwork(hostFetchNetwork({ fetch: (pedido) => fetch(pedido) }));
-      const agente = guestAgent();
-      const cpus = Number(new URLSearchParams(location.search).get("cpus"));
-
-      await bootMachine({
+      const linux = await bootLinux({
+        image: new Uint8Array(await resposta.arrayBuffer()),
         cpus: cpus || Math.min(navigator.hardwareConcurrency, 4),
-        args: [],
-        plugins: [
-          bootConsole(saida()), agente, tty, entropyDevice(), blockDevice(disco),
-          rede.attach(agente),
-        ],
+        network: createNetwork(hostFetchNetwork({ fetch: (pedido) => fetch(pedido) })),
       });
+      window.linux = linux;
+      await linux.run(["hostname", "caixas"]);
+
+      const shell = await linux.spawn(["sh", "-l"], {
+        cwd: "/root",
+        env: { HOME: "/root", TERM: "xterm-256color", PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+        terminal: { rows: term.rows, columns: term.cols },
+      });
+      const teclas = shell.stdin.getWriter();
+      const codificador = new TextEncoder();
+      term.onData((dados) => void teclas.write(codificador.encode(dados)));
+      term.onResize(({ rows, cols }) => void shell.resize({ rows, columns: cols }));
+      addEventListener("resize", () => fit.fit());
+      term.focus();
+      await shell.stdout.pipeTo(
+        new WritableStream({ write: (dados) => new Promise((ok) => term.write(dados, ok)) }),
+      );
+      term.write("\r\n[o shell terminou; recarregue a página]\r\n");
     </script>
   </body>
 </html>

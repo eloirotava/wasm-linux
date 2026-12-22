@@ -14,45 +14,52 @@ jobs:
   kernel:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      chave: ${{ steps.kernel.outputs.chave }}
     steps:
       - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      # A chave é o caminho do kernel no store: mudar a página não o recompila.
+      - id: kernel
+        run: |
+          caminho=$(nix eval --raw --no-write-lock-file .#kernel.outPath)
+          echo "caminho=$caminho" >> "$GITHUB_OUTPUT"
+          echo "chave=kernel-$(basename "$caminho")" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache/restore@v4
         with:
           path: /tmp/kernel
-          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
-          lookup-only: true
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: nixbuild/nix-quick-install-action@v35
-        with:
-          nix_conf: accept-flake-config = true
+          key: ${{ steps.kernel.outputs.chave }}
+          restore-keys: kernel-
       # O tarball que o Nix baixaria volta 429 do GitHub; o git não.
       # O conteúdo e o nome iguais dão o mesmo caminho no store.
       - if: steps.cache.outputs.cache-hit != 'true'
-        name: Fonte do kernel
+        name: Kernel
+        env:
+          CAMINHO: ${{ steps.kernel.outputs.caminho }}
         run: |
           set -o pipefail
-          rev=$(nix eval --raw --no-write-lock-file .#kernel.src.rev)
-          esperado=$(nix eval --raw --no-write-lock-file .#kernel.src.outPath)
-          mkdir -p "$RUNNER_TEMP/fonte/source"
-          git init -q --bare "$RUNNER_TEMP/linux.git"
-          git -C "$RUNNER_TEMP/linux.git" fetch -q --depth 1 https://github.com/tombl/linux "$rev"
-          git -C "$RUNNER_TEMP/linux.git" archive "$rev" | tar -x -C "$RUNNER_TEMP/fonte/source"
-          obtido=$(nix-store --add-fixed --recursive sha256 "$RUNNER_TEMP/fonte/source")
-          echo "esperado $esperado"
-          echo "obtido   $obtido"
-          [ "$obtido" = "$esperado" ]
-      - if: steps.cache.outputs.cache-hit != 'true'
-        name: Kernel
-        run: |
-          nix build -L --no-write-lock-file .#kernel -o kernel
-          ls -lL kernel/
-          nix copy --to file:///tmp/kernel ./kernel
+          if ! nix copy --no-check-sigs --from file:///tmp/kernel "$CAMINHO"; then
+            rev=$(nix eval --raw --no-write-lock-file .#kernel.src.rev)
+            esperado=$(nix eval --raw --no-write-lock-file .#kernel.src.outPath)
+            mkdir -p "$RUNNER_TEMP/fonte/source"
+            git init -q --bare "$RUNNER_TEMP/linux.git"
+            git -C "$RUNNER_TEMP/linux.git" fetch -q --depth 1 https://github.com/tombl/linux "$rev"
+            git -C "$RUNNER_TEMP/linux.git" archive "$rev" | tar -x -C "$RUNNER_TEMP/fonte/source"
+            obtido=$(nix-store --add-fixed --recursive sha256 "$RUNNER_TEMP/fonte/source")
+            [ "$obtido" = "$esperado" ] || { echo "esperado $esperado, obtido $obtido"; exit 1; }
+            nix build -L --no-write-lock-file .#kernel
+          fi
+          ls -l "$CAMINHO"
+          rm -rf /tmp/kernel
+          nix copy --to file:///tmp/kernel "$CAMINHO"
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: /tmp/kernel
-          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+          key: ${{ steps.kernel.outputs.chave }}
 
   imagem:
     needs: kernel
@@ -70,7 +77,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: /tmp/kernel
-          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+          key: ${{ needs.kernel.outputs.chave }}
           fail-on-cache-miss: true
       - run: nix copy --all --no-check-sigs --from file:///tmp/kernel
       - if: matrix.alvo == 'namespaces'
