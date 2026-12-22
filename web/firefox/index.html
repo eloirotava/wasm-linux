@@ -64,8 +64,9 @@
       }
       async function abrirGuardados(versao) {
         const guardados = await caches.open("firefox");
+        const atuais = GRANDES.map((nome) => new URL(`${nome}?v=${versao}`, location.href).href);
         for (const pedido of await guardados.keys()) {
-          if (!pedido.url.endsWith(`?v=${versao}`)) await guardados.delete(pedido);
+          if (!atuais.includes(pedido.url)) await guardados.delete(pedido);
         }
         return guardados;
       }
@@ -213,7 +214,7 @@
       async function abrir([motor, interfaceDoFirefox]) {
         elemento("abrir").hidden = true;
         estado("abrindo…");
-        const relay = new URL("../rede/wisp/", location.href);
+        const relay = new URL("rede/wisp/", location.href);
         relay.protocol = relay.protocol === "https:" ? "wss:" : "ws:";
         const env = { GECKO_CHROME: "1", GECKO_NOWASMJIT: "1" };
         // ?gpu=0 desenha sem WebGL.

@@ -39,5 +39,7 @@ const servidor = http.createServer((req, res) => {
     fs.createReadStream(arquivo).pipe(res);
   });
 });
+// A página do Firefox procura o relay na própria pasta.
+servidor.on("upgrade", (req) => (req.url = req.url.replace(/^\/firefox(?=\/rede\/)/, "")));
 relay.ligar(servidor);
 servidor.listen(porta, "127.0.0.1", () => console.log(`http://127.0.0.1:${porta}/`));
