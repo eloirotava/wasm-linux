@@ -10,45 +10,80 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # O kernel é a única peça que não vem do cache do Lowland.
+  kernel:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      # O download anônimo que o Nix faria esbarra no limite do GitHub (429).
+      # O conteúdo e o nome iguais dão o mesmo caminho no store.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Fonte do kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rev=$(nix eval --raw --no-write-lock-file .#kernel.src.rev)
+          esperado=$(nix eval --raw --no-write-lock-file .#kernel.src.outPath)
+          mkdir -p "$RUNNER_TEMP/fonte/source"
+          gh api "repos/tombl/linux/tarball/$rev" > "$RUNNER_TEMP/linux.tar.gz"
+          tar -xzf "$RUNNER_TEMP/linux.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/fonte/source"
+          obtido=$(nix-store --add-fixed --recursive sha256 "$RUNNER_TEMP/fonte/source")
+          echo "esperado $esperado"
+          echo "obtido   $obtido"
+          [ "$obtido" = "$esperado" ]
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Kernel
+        run: |
+          nix build -L --no-write-lock-file .#kernel -o kernel
+          ls -lL kernel/
+          nix copy --to file:///tmp/kernel ./kernel
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+
+  imagem:
+    needs: kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        alvo: [site, namespaces]
     steps:
       - uses: actions/checkout@v6
       - uses: nixbuild/nix-quick-install-action@v35
         with:
-          nix_conf: |
-            accept-flake-config = true
-            require-sigs = true
-      # O kernel é a única peça que não vem do cache do Lowland.
-      - id: cache
-        uses: actions/cache/restore@v4
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
         with:
-          path: ${{ runner.temp }}/kernel
+          path: /tmp/kernel
           key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
-          restore-keys: kernel-
-      - name: Kernel
-        run: |
-          if [ -d "$RUNNER_TEMP/kernel" ]; then
-            nix copy --all --no-check-sigs --from "file://$RUNNER_TEMP/kernel" || true
-          fi
-          nix build -L --no-write-lock-file .#kernel -o kernel
-          ls -lL kernel/
-          rm -rf "$RUNNER_TEMP/kernel"
-          nix copy --to "file://$RUNNER_TEMP/kernel" ./kernel
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/kernel
-          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
-      - name: Página
+          fail-on-cache-miss: true
+      - run: nix copy --all --no-check-sigs --from file:///tmp/kernel
+      - if: matrix.alvo == 'namespaces'
+        name: Teste dos namespaces
+        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.namespaces
+      - if: matrix.alvo == 'site'
+        name: Página
         run: |
           nix build -L --no-write-lock-file .#site -o resultado
           cp -rL resultado site && chmod -R u+w site
           du -sh site
-      - uses: actions/upload-artifact@v4
+      - if: matrix.alvo == 'site'
+        uses: actions/upload-artifact@v4
         with:
           name: site
           path: site
-      - name: Teste dos namespaces
-        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.namespaces
