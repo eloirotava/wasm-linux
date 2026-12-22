@@ -38,8 +38,9 @@ uma cópia. Uma segunda aba, ou `?temporario`, usa um disco descartável. O
 kernel vem sempre da página; os programas instalados ficam no disco e se
 atualizam com `apk upgrade`.
 
-`pacotes/` tem os programas portados aqui, já instalados na imagem: o htop
-e o `wg`. O WireGuard está ligado no kernel.
+`pacotes/` tem os programas portados aqui, já instalados na imagem: o htop,
+o `wg` e o [cloudflared-rs](https://github.com/eloirotava/cloudflared-rs). O
+WireGuard está ligado no kernel.
 
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
