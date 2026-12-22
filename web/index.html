@@ -11,7 +11,9 @@
       #barra { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 8px;
         font: 13px system-ui, sans-serif; color: #bbb; background: #1c1c1c; }
       #estado { flex: 1 1 12em; }
-      #terminal { flex: 1; min-height: 0; }
+      #terminal, #tela { flex: 1; min-height: 0; }
+      #tela canvas { display: block; outline: none; }
+      [hidden] { display: none !important; }
     </style>
     <script type="importmap">
       {
@@ -25,18 +27,21 @@
   <body>
     <div id="barra">
       <span id="estado" role="status">ligando…</span>
+      <button id="alternar" disabled>Área de trabalho</button>
       <button id="baixar" disabled>Baixar cópia</button>
       <button id="restaurar" disabled>Restaurar cópia</button>
       <button id="apagar" disabled>Apagar disco</button>
       <input id="arquivo" type="file" accept=".gz" hidden />
     </div>
     <div id="terminal"></div>
+    <div id="tela" hidden><canvas tabindex="0"></canvas></div>
     <script type="module">
       import { Terminal } from "./xterm/xterm.mjs";
       import { FitAddon } from "./xterm/addon-fit.mjs";
       import { bootLinux } from "lowland";
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
       import { relay, temRelay } from "./rede.js";
+      import { abrirTela } from "./tela.js";
       import { abrirDisco, apagarDisco, copiaDoDisco, restaurarDisco } from "./disco.js";
 
       const term = new Terminal({ convertEol: true, fontFamily: "monospace" });
@@ -146,6 +151,33 @@
         };
         for (const botao of botoes) botao.disabled = false;
       }
+
+      // Troca entre o terminal e a área de trabalho, ligando-a na primeira vez.
+      let telaLigada = false;
+      const mostrarTela = (sim) => {
+        elemento("terminal").hidden = sim;
+        elemento("tela").hidden = !sim;
+        elemento("alternar").textContent = sim ? "Terminal" : "Área de trabalho";
+        if (sim) return elemento("tela").firstElementChild.focus();
+        fit.fit();
+        term.focus();
+      };
+      elemento("alternar").onclick = async () => {
+        mostrarTela(elemento("tela").hidden);
+        if (telaLigada || elemento("tela").hidden) return;
+        telaLigada = true;
+        try {
+          const url = new URL("./x11.tar.gz", location.href).href;
+          const registro = await abrirTela(linux, elemento("tela").firstElementChild, estado, url);
+          if (desligando) return;
+          estado("a área de trabalho terminou");
+          term.write(`\r\n${registro.split("\n").slice(-15).join("\r\n")}\r\n`);
+        } finally {
+          telaLigada = false;
+          mostrarTela(false);
+        }
+      };
+      elemento("alternar").disabled = false;
 
       const shell = await linux.spawn(["sh", "-l"], {
         cwd: "/root",

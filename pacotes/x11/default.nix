@@ -73,6 +73,8 @@ let
       {
         NIX_CFLAGS_COMPILE = avisos;
         dontDisableStatic = true;
+        # O libtool confiaria no prefixo "/" gravado neles; o pkg-config basta.
+        postFixup = "rm -f $out/lib/*.la";
       }
       // args
       // {
@@ -152,6 +154,7 @@ rec {
     ];
     configureFlags = [
       "--with-arch=wasm32"
+      "ac_cv_va_copy=C99"
       "--sysconfdir=/etc"
       "--localstatedir=/var"
       "--with-cache-dir=/var/cache/fontconfig"
@@ -163,6 +166,7 @@ rec {
   };
   pixman = meson {
     nome = "pixman";
+    mesonAutoFeatures = "auto";
     mesonFlags = [
       "-Dtests=disabled"
       "-Ddemos=disabled"
@@ -410,6 +414,10 @@ rec {
       cp -r ${libx11}/share/X11/locale/{locale.alias,locale.dir,compose.dir,C,en_US.UTF-8} $out/share/X11/locale/
       cp ${./fonts.conf} $out/etc/fonts/fonts.conf
       cp ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans{,-Bold,Mono,Mono-Bold}.ttf $out/usr/share/fonts/
+      install -Dm755 -t $out/bin ${./area-de-trabalho} ${./sessao-x11}
+      mv $out/bin/*area-de-trabalho $out/bin/area-de-trabalho
+      mv $out/bin/*sessao-x11 $out/bin/sessao-x11
+      cp -r ${./icewm} $out/etc/icewm
       chmod -R u+w $out
     '';
   };
@@ -421,4 +429,19 @@ rec {
     st
     dados
   ];
+
+  # Tudo num arquivo só, que a página instala no primeiro uso.
+  arquivo =
+    pkgs.runCommand "x11.tar.gz"
+      {
+        nativeBuildInputs = [ pkgs.python3 ];
+      }
+      ''
+        mkdir raiz
+        for p in ${lib.concatStringsSep " " pacotes}; do cp -r --no-preserve=mode,ownership $p/. raiz/; done
+        rm -rf raiz/nix-support
+        chmod 755 raiz/bin/*
+        ! grep -rlE '/nix/store/[0-9a-z]{32}-' raiz
+        tar --sort=name --mtime=@1 --owner=0 --group=0 --numeric-owner -C raiz -c . | gzip -9n > $out
+      '';
 }

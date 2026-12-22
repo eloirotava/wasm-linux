@@ -1,0 +1,4 @@
+#!/bin/sh
+# Servidor X ligado à página por stdin e stdout. Uso: area-de-trabalho LxA
+sessao-x11 </dev/null >&2 &
+exec Xvfb :0 -screen 0 "${1:-1024x768}x24" -ac -nolisten tcp -noreset -dumbSched

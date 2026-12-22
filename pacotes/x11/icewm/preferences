@@ -1,0 +1,7 @@
+# Sem laptop, caixa de correio nem interface de rede para medir.
+TaskBarShowMailboxStatus=0
+TaskBarShowAPMStatus=0
+TaskBarShowNetStatus=0
+ShowLogoutMenu=0
+TerminalCommand="st"
+TimeFormat="%H:%M"

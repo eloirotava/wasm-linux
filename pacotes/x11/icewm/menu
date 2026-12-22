@@ -1,0 +1,3 @@
+prog "Terminal" xterm st
+prog "htop" xterm st -t htop -e htop
+prog "vi" xterm st -t vi -e vi

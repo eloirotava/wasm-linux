@@ -120,6 +120,9 @@
         cp ${./web/disco-worker.js} $out/disco-worker.js
         cp ${rootfs} $out/rootfs.erofs
         gzip -9 -n < ${disco} > $out/rootfs.ext4.gz
+        cp ${./web/tela.js} $out/tela.js
+        cp ${x11.arquivo} $out/x11.tar.gz
+        sha256sum < ${x11.arquivo} | cut -c1-16 > $out/x11.tar.gz.versao
       '';
     in
     {
