@@ -1,7 +1,8 @@
 // Abre o Firefox em wasm, navega, digita na barra de endereço e confere o
 // perfil depois de recarregar. Uso: node firefox.mjs URL [segundos]; fotos em ./fotos.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 const [url, segundos = 240] = process.argv.slice(2);
 const PORTA = 9379;
@@ -110,6 +111,17 @@ await ir("https://todomvc.com/examples/react/dist/");
 await ate("aplicativo em React", async () => /React/i.test(await titulo()));
 await esperar(4000);
 await foto("4-react");
+
+// O que se baixa lá dentro tem de chegar inteiro ao navegador de fora.
+const pasta = mkdtempSync(tmpdir() + "/baixados-");
+await cmd("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: pasta });
+await ir("https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.35.0.orig.tar.bz2");
+const arquivo = pasta + "/busybox_1.35.0.orig.tar.bz2";
+await ate("download no navegador de fora", async () => existsSync(arquivo));
+await foto("5-download");
+const soma = createHash("sha256").update(readFileSync(arquivo)).digest("hex");
+if (soma !== "faeeb244c35a348a334f4a59e44626ee870fb07b6884d68c10ae8bc19f83a694") await reprovar("download corrompido");
+dizer("OK conteúdo do download");
 
 await firefox(`Services.prefs.setStringPref('teste.perfil', 'ficou');
   PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: 'https://example.com/', title: 'teste' })

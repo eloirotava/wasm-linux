@@ -126,6 +126,49 @@
         return "ok";
       })()`;
 
+      // O que o Firefox baixa vai para uma pasta que a página também enxerga, e
+      // dali para os downloads do navegador de fora.
+      const DOWNLOADS = `(() => {
+        Services.prefs.setIntPref("browser.download.folderList", 2);
+        Services.prefs.setStringPref("browser.download.dir", "/opfs/baixados");
+        Services.prefs.setBoolPref("browser.download.useDownloadDir", true);
+        window.baixados = [];
+        (async () => {
+          await IOUtils.makeDirectory("/opfs/baixados", { ignoreExisting: true });
+          const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+          const lista = await Downloads.getList(Downloads.ALL);
+          const vistos = new WeakSet();
+          await lista.addView({
+            onDownloadChanged(download) {
+              if (!download.succeeded || vistos.has(download)) return;
+              vistos.add(download);
+              if (PathUtils.parent(download.target.path) !== "/opfs/baixados") return;
+              window.baixados.push(PathUtils.filename(download.target.path));
+            },
+          });
+        })().catch(console.error);
+        return "ok";
+      })()`;
+
+      async function esvaziarBaixados() {
+        const raiz = await navigator.storage.getDirectory();
+        await raiz.removeEntry("baixados", { recursive: true }).catch(() => {});
+      }
+
+      async function entregarBaixados(gecko) {
+        const nomes = JSON.parse(await gecko.evalChrome("JSON.stringify(window.baixados.splice(0))"));
+        if (!nomes.length) return;
+        const raiz = await navigator.storage.getDirectory();
+        const pasta = await raiz.getDirectoryHandle("baixados");
+        for (const nome of nomes) {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(await (await pasta.getFileHandle(nome)).getFile());
+          link.download = nome;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 600000);
+        }
+      }
+
       async function abrir([motor, interfaceDoFirefox]) {
         elemento("abrir").hidden = true;
         estado("abrindo…");
@@ -155,6 +198,7 @@
         URL.revokeObjectURL(motor);
         await gecko.load("chrome://browser/content/browser.xhtml");
         await gecko.evalChrome(PREFERENCIAS);
+        await gecko.evalChrome(DOWNLOADS);
         elemento("capa").hidden = true;
         canvas.focus();
         const ajustar = () => gecko.resize(innerWidth, innerHeight);
@@ -165,6 +209,10 @@
           espera = setTimeout(ajustar, 200);
         });
         window.gecko = gecko;
+        for (;;) {
+          await new Promise((ok) => setTimeout(ok, 1000));
+          await entregarBaixados(gecko).catch((e) => console.error(e));
+        }
       }
 
       async function preparar() {
@@ -181,6 +229,7 @@
         });
         if (!livre) throw new Error("já está aberto em outra aba");
 
+        await esvaziarBaixados();
         const resposta = await fetch(new URL("versao", location.href), { cache: "no-cache" });
         if (!resposta.ok) throw new Error(`versao: HTTP ${resposta.status}`);
         const versao = (await resposta.text()).trim();
