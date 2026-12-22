@@ -311,7 +311,7 @@ rec {
       cp ${./pagina.c} hw/vfb/pagina.c
       cp ${./pagina.h} hw/vfb/pagina.h
       # A musl traz o símbolo, mas em wasm não há mmap().
-      sed -i "s/false/false/" include/meson.build
+      sed -i "/^subdir('test')/d" meson.build
       sed -i "s/^conf_data.set('HAVE_MMAP', .*/conf_data.set('HAVE_MMAP', false)/" include/meson.build
       sed -i "s/^conf_data.set('BUSFAULT', .*/conf_data.set('BUSFAULT', false)/" include/meson.build
     '';
