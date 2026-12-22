@@ -24,6 +24,7 @@
 #include "inputstr.h"
 #include "inpututils.h"
 #include "opaque.h"
+#include "pixmapstr.h"
 #include "os.h"
 #include "pagina.h"
 

@@ -374,10 +374,13 @@ rec {
       pkgs.perl
     ];
     patches = [ ./icewm-sem-fork.patch ];
+    # O icecursor só existe com Imlib2 ou GdkPixbuf.
+    postPatch = "sed -i '/icecursor/d' src/CMakeLists.txt";
     NIX_CFLAGS_COMPILE = avisos;
     cmakeFlags = [
       "-DPKG_CONFIG_EXECUTABLE=${pkgconf}/bin/pkg-config"
       "-DCFGDIR=/etc/icewm"
+      "-DUSE_WLASNEEDED=off"
       "-DDOCDIR=/share/doc/icewm"
       "-DXTERMCMD=st"
       "-DCONFIG_IMLIB2=off"
