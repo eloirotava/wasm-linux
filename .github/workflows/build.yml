@@ -26,18 +26,18 @@ jobs:
         uses: nixbuild/nix-quick-install-action@v35
         with:
           nix_conf: accept-flake-config = true
-      # O download anônimo que o Nix faria esbarra no limite do GitHub (429).
+      # O tarball que o Nix baixaria volta 429 do GitHub; o git não.
       # O conteúdo e o nome iguais dão o mesmo caminho no store.
       - if: steps.cache.outputs.cache-hit != 'true'
         name: Fonte do kernel
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           rev=$(nix eval --raw --no-write-lock-file .#kernel.src.rev)
           esperado=$(nix eval --raw --no-write-lock-file .#kernel.src.outPath)
           mkdir -p "$RUNNER_TEMP/fonte/source"
-          gh api "repos/tombl/linux/tarball/$rev" > "$RUNNER_TEMP/linux.tar.gz"
-          tar -xzf "$RUNNER_TEMP/linux.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/fonte/source"
+          git init -q --bare "$RUNNER_TEMP/linux.git"
+          git -C "$RUNNER_TEMP/linux.git" fetch -q --depth 1 https://github.com/tombl/linux "$rev"
+          git -C "$RUNNER_TEMP/linux.git" archive "$rev" | tar -x -C "$RUNNER_TEMP/fonte/source"
           obtido=$(nix-store --add-fixed --recursive sha256 "$RUNNER_TEMP/fonte/source")
           echo "esperado $esperado"
           echo "obtido   $obtido"
