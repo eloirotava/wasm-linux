@@ -4,6 +4,10 @@
   # Commit do tombl/distro#304: o par testado do kernel com namespaces
   # (tombl/linux#90). Kernel e biblioteca JavaScript precisam andar juntos.
   inputs.lowland.url = "github:tombl/distro/f42ad67d481b795888f987cff44d62a8abf14165";
+  inputs.cloudflared-rs = {
+    url = "github:eloirotava/cloudflared-rs/62b6c7dfd0fab5794ed4da06b4bbebf092ba4e14";
+    flake = false;
+  };
   inputs.wireguard-tools = {
     url = "github:WireGuard/wireguard-tools/49ce333da02056ae7b22ee2aeb6afe8aaed79b19";
     flake = false;
@@ -21,6 +25,7 @@
     {
       nixpkgs,
       lowland,
+      cloudflared-rs,
       wireguard-tools,
       ...
     }:
@@ -30,6 +35,13 @@
 
       escopo = lowland.legacyPackages.${system}.overrideScope (
         _final: prev: {
+          rust-crate-patches = prev.rust-crate-patches // {
+            entries = import ./pacotes/crates.nix {
+              inherit (nixpkgs) lib;
+              inherit pkgs lowland;
+              inherit (prev.rust-crate-patches) entries;
+            };
+          };
           linux = prev.linux.overrideAttrs (old: {
             postPatch = (old.postPatch or "") + ''
               cat ${./kernel.config} >> arch/wasm/configs/defconfig
@@ -59,6 +71,10 @@
       };
 
       x11 = pkgs.callPackage ./pacotes/x11 { inherit (escopo) stdenv zlib openssl; };
+      cloudflared = pkgs.callPackage ./pacotes/cloudflared.nix {
+        inherit (escopo) rustPlatform;
+        src = cloudflared-rs;
+      };
 
       # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
       # para o disco que fica no navegador.
@@ -68,6 +84,7 @@
           escopo.ca-certificates
           htop
           wg
+          cloudflared
         ];
         files = {
           "/etc/profile" = ./web/profile;
@@ -128,6 +145,7 @@
     {
       packages.${system} = {
         inherit
+          cloudflared
           htop
           rootfs
           site
@@ -149,6 +167,17 @@
           name = "caixas-wireguard";
           init = ./testes/wireguard.sh;
           contents = base ++ [ wg ];
+          cpus = 2;
+        };
+        # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
+        cloudflared = escopo.vm-test.installedTest {
+          name = "caixas-cloudflared";
+          init = ./testes/cloudflared.sh;
+          contents = [
+            escopo.busybox
+            cloudflared
+          ];
+          files."/bin/cloudflared-testes" = "${cloudflared.testes}/bin/cloudflared-testes";
           cpus = 2;
         };
       };
