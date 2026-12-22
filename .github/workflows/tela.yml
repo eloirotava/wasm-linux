@@ -1,0 +1,31 @@
+name: tela
+on:
+  push:
+    paths: ['testes/tela.mjs', 'testes/tela.passos.json', '.github/workflows/tela.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Usa a última página compilada do branch, com os arquivos de web/ deste commit.
+  tela:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          run=$(gh run list --workflow build.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" -n site -D site
+          cp web/*.js web/index.html site/
+          npm install --no-audit --no-fund
+          node servir.js site 8080 & sleep 1
+          PASSOS=$(cat testes/tela.passos.json) node --experimental-websocket --no-warnings testes/tela.mjs 'http://127.0.0.1:8080/?temporario' 120
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: fotos

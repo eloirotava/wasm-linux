@@ -1,0 +1,3 @@
+[["tela"],["espera",4000],["clica",25,544],["espera",1500],["foto","menu"],
+ ["clica",500,200],["espera",500],["clica",119,544],["espera",4000],["digita","uname -a\n"],["espera",1000],["foto","terminal"],
+ ["roda","(DISPLAY=:0 timeout 4 icewmbg; echo saiu $?) 2>&1; ps -o pid,args | grep -E 'ice|st$|Xv'; dmesg | tail -20"],["foto","fim"]]
