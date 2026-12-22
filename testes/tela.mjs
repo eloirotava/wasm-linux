@@ -18,7 +18,7 @@ const term=()=>js(`(()=>{const b=window.terminal?.buffer.active;if(!b)return"";l
 const foto=async(n)=>{const r=await cmd("Page.captureScreenshot");writeFileSync(`${T}/${n}.png`,Buffer.from(r.data,"base64"))};
 const t0=Date.now(),t=()=>((Date.now()-t0)/1000).toFixed(1)+"s";
 setTimeout(async()=>{console.log("TEMPO ESGOTADO",await js("document.getElementById('estado').textContent"),(await term()).slice(-3000));await foto("esgotado");fim(2)},Number(process.argv[3]??85)*1000);
-await cmd("Runtime.enable");await cmd("Page.enable");await cmd("Page.navigate",{url:process.argv[2]});
+await cmd("Runtime.enable");await cmd("Page.enable");await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:700,deviceScaleFactor:1,mobile:false});await cmd("Page.navigate",{url:process.argv[2]});
 const ate=async(e)=>{while(!await js(e))await zz(300)};
 await ate("!!window.linux && !document.getElementById('alternar').disabled");console.log("LIGADA",t());
 const mouse=(type,x,y,button="none")=>cmd("Input.dispatchMouseEvent",{type,x,y,button,clickCount:type==="mouseMoved"?0:1});

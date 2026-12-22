@@ -1,3 +1,4 @@
-[["tela"],["espera",4000],["clica",25,544],["espera",1500],["foto","menu"],
- ["clica",500,200],["espera",500],["clica",119,544],["espera",4000],["digita","uname -a\n"],["espera",1000],["foto","terminal"],
- ["roda","(DISPLAY=:0 timeout 4 icewmbg; echo saiu $?) 2>&1; ps -o pid,args | grep -E 'ice|st$|Xv'; dmesg | tail -20"],["foto","fim"]]
+[["tela"],["espera",3000],["roda","echo 'DesktopBackgroundColor=\"rgb:00/80/80\"' >> /etc/icewm/preferences; (DISPLAY=:0 icewmbg >/tmp/bg.log 2>&1 &) ; sleep 1; cat /tmp/bg.log"],
+ ["clica",25,687],["espera",1200],["foto","menu"],
+ ["clica",500,200],["espera",500],["clica",119,687],["espera",3000],["foto","terminal"],["digita","uname -a\n"],["espera",800],["digita","htop\n"],["espera",2500],["foto","htop"],
+ ["roda","ps -o pid,args | grep -E 'ice|st$|Xv|htop'"]]

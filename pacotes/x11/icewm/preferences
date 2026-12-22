@@ -5,3 +5,4 @@ TaskBarShowNetStatus=0
 ShowLogoutMenu=0
 TerminalCommand="st"
 TimeFormat="%H:%M"
+DesktopBackgroundColor="rgb:00/80/80"
