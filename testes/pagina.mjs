@@ -29,11 +29,13 @@ for (let i = 0; i < 60 && !pagina; i++) {
 const ws = new WebSocket(pagina.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
 let id = 0;
+let excecoes = 0;
 const pendentes = new Map();
 ws.onmessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) pendentes.get(m.id)(m.result);
   else if (m.method === "Runtime.exceptionThrown") {
+    excecoes++;
     console.log("exceção:", JSON.stringify(m.params.exceptionDetails).slice(0, 600));
   } else if (m.method === "Runtime.consoleAPICalled") {
     console.log("console:", m.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 400));
@@ -127,5 +129,5 @@ await js(`window.antiga = true; document.getElementById("apagar").click()`);
 await espera("a página recarregou sem o disco", async () => (await js("window.antiga")) !== true, 90);
 await espera("partida com disco novo", pronta, 120);
 await comando("disco zerado", "ls /root/a", /No such file/);
-console.log("PASSOU");
-sair(0);
+console.log(excecoes ? `FALHOU: ${excecoes} exceções na página` : "PASSOU");
+sair(excecoes ? 1 : 0);

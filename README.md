@@ -18,7 +18,7 @@ ele não publica binários para wasm, e os pacotes vêm do repositório da Lowla
 - [ ] 2. Comando `caixa`: criar, entrar, parar, remover
 - [ ] 3. Internet nos containers: NAT no kernel (o relay por
       WebSocket já atende a máquina principal)
-- [ ] 4. Disco persistente no navegador (OPFS)
+- [x] 4. Disco persistente no navegador (OPFS)
 
 ## Usar
 
@@ -29,6 +29,17 @@ Baixe o artefato `site` da última execução em Actions e rode:
 
 Abra `http://127.0.0.1:8080/`. É preciso Chrome ou Edge 137+, Firefox 131+ ou
 Safari 18.4+. `?cpus=2` limita os processadores da máquina.
+
+O disco (ext4, 1 GB) fica no navegador e sobrevive a recarregar a página; os
+programas abertos, não. Fechar a aba equivale a puxar a tomada: pode se perder
+o último segundo de escrita. Ele vale para aquele navegador e aquele endereço, e
+some se os dados do site forem apagados; os botões do topo baixam e restauram
+uma cópia. Uma segunda aba, ou `?temporario`, usa um disco descartável. O
+kernel vem sempre da página; os programas instalados ficam no disco e se
+atualizam com `apk upgrade`.
+
+`pacotes/` tem os programas portados aqui, já instalados na imagem: por
+enquanto, o htop.
 
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP e ICMP não saem, então `ping` para fora
@@ -41,3 +52,4 @@ HTTP via `fetch()`, sujeito a CORS.
 
     nix build .#site
     nix build .#checks.x86_64-linux.namespaces
+    node testes/pagina.mjs http://127.0.0.1:8080/   # com o servir.js no ar

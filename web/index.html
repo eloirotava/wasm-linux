@@ -92,6 +92,7 @@
         network: createNetwork(saida),
       });
       window.linux = linux;
+      let desligando = false;
       await linux.run(["hostname", "caixas"]);
       if (disco) {
         // Fechar a aba é como puxar a tomada: manda gravar logo.
@@ -109,6 +110,7 @@
           for (const botao of botoes) botao.disabled = true;
           try {
             estado("desligando a máquina…");
+            desligando = true;
             await linux.shutdown();
             estado(texto);
             await acao();
@@ -156,10 +158,15 @@
       term.onResize(({ rows, cols }) => void shell.resize({ rows, columns: cols }));
       addEventListener("resize", () => fit.fit());
       term.focus();
-      await shell.stdout.pipeTo(
-        new WritableStream({ write: (dados) => new Promise((ok) => term.write(dados, ok)) }),
-      );
-      term.write("\r\n[o shell terminou; recarregue a página]\r\n");
+      try {
+        await shell.stdout.pipeTo(
+          new WritableStream({ write: (dados) => new Promise((ok) => term.write(dados, ok)) }),
+        );
+      } catch (e) {
+        // Desligar a máquina corta o terminal junto.
+        if (!desligando) throw e;
+      }
+      if (!desligando) term.write("\r\n[o shell terminou; recarregue a página]\r\n");
     </script>
   </body>
 </html>
