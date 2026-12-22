@@ -1,0 +1,372 @@
+diff --git a/src/amailbox.cc b/src/amailbox.cc
+index ff7c52e..adfa1fc 100644
+--- a/src/amailbox.cc
++++ b/src/amailbox.cc
+@@ -341,7 +341,7 @@ void MailCheck::startSSL() {
+         XFlush(xapp->display());
+         fflush(stderr);
+         fflush(stdout);
+-        fPid = fork();
++        fPid = -1;
+         if (fPid == -1) {
+             close(other);
+             sk.terminate();
+diff --git a/src/icehelp.cc b/src/icehelp.cc
+index db1b32f..ad53ef8 100644
+--- a/src/icehelp.cc
++++ b/src/icehelp.cc
+@@ -14,6 +14,7 @@
+ #include "ykey.h"
+ #include "yfontname.h"
+ #include "yfontbase.h"
++#include "lancar.h"
+ #include <strings.h>
+ #include <X11/Xutil.h>
+ 
+@@ -2264,18 +2265,8 @@ void FileView::run(const char* path, const char* arg1,
+         const_cast<char*>(arg3),
+         nullptr
+     };
+-    switch (fork()) {
+-        case -1:
+-            fail("fork");
+-            break;
+-        case 0:
+-            if (execv(path, args) == -1) {
+-                fail("exec %s", path);
+-            }
+-            break;
+-        default:
+-            break;
+-    }
++    if (lancar(path, args, -1, false, false) == -1)
++        fail("exec %s", path);
+ }
+ 
+ void FileView::invalidPath(upath path, const char *reason) {
+diff --git a/src/iceicon.cc b/src/iceicon.cc
+index cef64a4..a80cd3f 100644
+--- a/src/iceicon.cc
++++ b/src/iceicon.cc
+@@ -579,7 +579,7 @@ void ObjectIconView::activateItem(YIconItem *item) {
+         ObjectList *list = new ObjectList(path);
+         list->show();
+     } else {
+-        pid_t pid = fork();
++        pid_t pid = -1;
+         if (pid == 0)
+             execl("./iceview", "iceview", path, nullptr);
+         else if (pid > 1)
+diff --git a/src/icelist.cc b/src/icelist.cc
+index a5a2cb5..7779281 100644
+--- a/src/icelist.cc
++++ b/src/icelist.cc
+@@ -203,8 +203,6 @@ void ObjectListBox::activateItem(YListItem *item) {
+         ObjectList *list = new ObjectList(path, 0);
+         list->show();
+     } else {
+-        if (fork() == 0)
+-            execl("./iceview", "iceview", path, (void *)NULL);
+     }
+ }
+ 
+diff --git a/src/icesm.cc b/src/icesm.cc
+index 4ec2365..1733700 100644
+--- a/src/icesm.cc
++++ b/src/icesm.cc
+@@ -615,7 +615,7 @@ private:
+ 
+     void forkRescue() {
+         if (rescue_pid == -1) {
+-            rescue_pid = fork();
++            rescue_pid = -1;
+             if (rescue_pid == 0) {
+                 resetSignals();
+                 rescueFocus();
+diff --git a/src/icewmbg.cc b/src/icewmbg.cc
+index 60b8457..012d07e 100644
+--- a/src/icewmbg.cc
++++ b/src/icewmbg.cc
+@@ -1277,9 +1277,6 @@ int main(int argc, char **argv) {
+         if (sendMessage(displayArg, "_ICEWMBG_RESTART")) {
+             return 0;
+         }
+-        else if (fork()) {
+-            return 0;
+-        }
+     }
+ 
+     Background bg(&argc, &argv, verbose);
+@@ -1350,7 +1347,7 @@ int main(int argc, char **argv) {
+         trans.clear();
+ 
+     if (daemonize) {
+-        if (daemon(1, 0) == -1)
++        if (true)
+             fail("daemon");
+         if (nonempty(outputArg))
+             upath::redirectOutput(outputArg);
+diff --git a/src/lancar.h b/src/lancar.h
+new file mode 100644
+index 0000000..f399e29
+--- /dev/null
++++ b/src/lancar.h
+@@ -0,0 +1,51 @@
++#ifndef LANCAR_H
++#define LANCAR_H
++
++// Em wasm não há fork(): posix_spawn() cria o processo já com o programa.
++
++#include <errno.h>
++#include <fcntl.h>
++#include <signal.h>
++#include <spawn.h>
++#include <unistd.h>
++
++extern char** environ;
++
++// Um fd de saída menor que zero herda o do pai. Devolve -1 se não conseguir.
++static inline pid_t lancar(const char* path, char* const* args, int saida,
++                           bool entradaNula, bool novaSessao,
++                           const sigset_t* mascara = nullptr)
++{
++    posix_spawn_file_actions_t acoes;
++    posix_spawn_file_actions_init(&acoes);
++    if (entradaNula)
++        posix_spawn_file_actions_addopen(&acoes, 0, "/dev/null", O_RDONLY, 0);
++    if (saida >= 0 && saida != 1) {
++        posix_spawn_file_actions_adddup2(&acoes, saida, 1);
++        if (saida > 2)
++            posix_spawn_file_actions_addclose(&acoes, saida);
++    }
++
++    short opcoes = 0;
++    posix_spawnattr_t atributos;
++    posix_spawnattr_init(&atributos);
++    if (novaSessao)
++        opcoes |= POSIX_SPAWN_SETSID;
++    if (mascara) {
++        opcoes |= POSIX_SPAWN_SETSIGMASK;
++        posix_spawnattr_setsigmask(&atributos, mascara);
++    }
++    posix_spawnattr_setflags(&atributos, opcoes);
++
++    pid_t pid = -1;
++    int erro = posix_spawnp(&pid, path, &acoes, &atributos, args, environ);
++    posix_spawnattr_destroy(&atributos);
++    posix_spawn_file_actions_destroy(&acoes);
++    if (erro) {
++        errno = erro;
++        return -1;
++    }
++    return pid;
++}
++
++#endif
+diff --git a/src/misc.cc b/src/misc.cc
+index 3dfa32e..278a5bf 100644
+--- a/src/misc.cc
++++ b/src/misc.cc
+@@ -31,6 +31,7 @@
+ 
+ #include "intl.h"
+ #include "ascii.h"
++#include "lancar.h"
+ 
+ using namespace ASCII;
+ 
+@@ -710,19 +711,13 @@ FILE* process_open(const char* path, const char* args[], int* pid) {
+     FILE* fp = nullptr;
+     int fds[2];
+     if (pipe(fds) == 0) {
+-        *pid = fork();
++        fcntl(fds[0], F_SETFD, FD_CLOEXEC);
++        *pid = lancar(path, (char* const*) args, fds[1], false, false);
++        close(fds[1]);
+         if (*pid == -1) {
+-            close(fds[0]); close(fds[1]);
+-        }
+-        else if (*pid == 0) {
+             close(fds[0]);
+-            dup2(fds[1], 1);
+-            close(fds[1]);
+-            execv(path, (char * const *) args);
+-            _exit(1);
+         }
+         else {
+-            close(fds[1]);
+             fp = fdopen(fds[0], "r");
+             if (fp == nullptr)
+                 close(fds[0]);
+diff --git a/src/theminst.cc b/src/theminst.cc
+index b7d0cec..ec30bd6 100644
+--- a/src/theminst.cc
++++ b/src/theminst.cc
+@@ -95,7 +95,7 @@ static void install_extra(const char* name, bool* result) {
+                 base, wget ? "wget" : "curl");
+         fflush(stdout);
+ 
+-        int pid = fork(), status = 0;
++        int pid = -1, status = 0;
+         if (pid == -1) {
+             return perror("fork");
+         }
+diff --git a/src/wmapp.cc b/src/wmapp.cc
+index bf6499d..077ce8f 100644
+--- a/src/wmapp.cc
++++ b/src/wmapp.cc
+@@ -1986,8 +1986,6 @@ int main(int argc, char **argv) {
+         int r = restartWM(displayName, overrideTheme);
+         if (r >= 0)
+             return r;
+-        if (fork())
+-            return 0;
+     }
+     if (rewrite_prefs)
+         return WMConfig::rewritePrefs(wmapp_preferences, configFile);
+diff --git a/src/wmmenu.cc b/src/wmmenu.cc
+index a4252fa..857e06a 100644
+--- a/src/wmmenu.cc
++++ b/src/wmmenu.cc
+@@ -12,6 +12,7 @@
+ #include "ascii.h"
+ #include "argument.h"
+ #include "intl.h"
++#include "lancar.h"
+ 
+ #define TIMEOUT_MS 2000
+ 
+@@ -462,28 +463,12 @@ void MenuLoader::progMenus(
+         return;
+     }
+ 
+-    int pid = fork();
++    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
++    int pid = lancar(command, argv, fds[1], true, false);
+     if (pid == -1) {
+         fail(_("Failed to execute %s"), command);
+-    }
+-    else if (pid == 0) {
+         close(fds[0]);
+-        int devnull = open("/dev/null", O_RDONLY);
+-        if (devnull > 0) {
+-            dup2(devnull, 0);
+-            close(devnull);
+-        }
+-        if (fds[1] > 1 && (dup2(fds[1], 1) != 1 || close(fds[1]))) {
+-            fail("dup2!=1");
+-        }
+-        else {
+-            char* path = path_lookup(command);
+-            if (path) {
+-                execv(path, argv);
+-            }
+-            fail(_("Failed to execute %s"), path ? path : command);
+-        }
+-        _exit(99);
++        close(fds[1]);
+     }
+     else {
+         close(fds[1]);
+diff --git a/src/yapp.cc b/src/yapp.cc
+index 1100eb3..9ea19b7 100644
+--- a/src/yapp.cc
++++ b/src/yapp.cc
+@@ -17,6 +17,7 @@
+ #include <sys/signalfd.h>
+ #endif
+ #include "ywordexp.h"
++#include "lancar.h"
+ 
+ IMainLoop *mainLoop;
+ int DelayFuzziness = 10;
+@@ -407,36 +408,16 @@ void YApplication::closeFiles() {
+ int YApplication::runProgram(const char *path, const char *const *args, int fd) {
+     flushXEvents();
+ 
+-    int cpid = -1;
+-    if (path && (cpid = fork()) == 0) {
+-        resetSignals();
+-        sigemptyset(&signalMask);
+-        sigaddset(&signalMask, SIGHUP);
+-        sigprocmask(SIG_UNBLOCK, &signalMask, nullptr);
+-
+-        /* perhaps the right thing to to:
+-         create ptys .. and show console window when an application
+-         attempts to use it (how do we detect input with no output?) */
+-        setsid();
+-#if 0
+-        close(0);
+-        if (open("/dev/null", O_RDONLY) != 0)
+-            _exit(1);
+-#endif
+-        if (2 < fd) {
+-            dup2(fd, 1);
+-            close(fd);
+-        }
+-        closeFiles();
+-
+-        if (args)
+-            execvp(path, const_cast<char **>(args));
+-        else
+-            execlp(path, path, nullptr);
++    if (path == nullptr)
++        return -1;
+ 
++    sigset_t mascara = oldSignalMask;
++    sigdelset(&mascara, SIGHUP);
++    const char* sozinho[] = { path, nullptr };
++    int cpid = lancar(path, const_cast<char**>(args ? args : sozinho),
++                      2 < fd ? fd : -1, false, true, &mascara);
++    if (cpid == -1)
+         fail(_("Failed to execute %s"), path);
+-        _exit(99);
+-    }
+     return cpid;
+ }
+ 
+diff --git a/src/ypipereader.cc b/src/ypipereader.cc
+index bc739a0..fb848cb 100644
+--- a/src/ypipereader.cc
++++ b/src/ypipereader.cc
+@@ -5,6 +5,7 @@
+ #include <unistd.h>
+ #include <errno.h>
+ #include <fcntl.h>
++#include "lancar.h"
+ 
+ YPipeReader::YPipeReader() :
+     YPollBase(),
+@@ -30,27 +31,14 @@ int YPipeReader::spawnvp(const char *prog, char **args) {
+     if (pipe(fds) == -1)
+         return -1;
+ 
+-    if ((rc = fork()) == -1) {
++    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
++    rc = lancar(prog, args, fds[1], true, false);
++    close(fds[1]);
++    if (rc == -1) {
+         close(fds[0]);
+-        close(fds[1]);
+         return -1;
+-    } else if (rc == 0) { // child
+-        close(fds[0]);
+-        int devnull = open("/dev/null", O_RDONLY);
+-        if (devnull > 0) {
+-            dup2(devnull, 0);
+-            close(devnull);
+-        }
+-        if (fds[1] != 1) {
+-            dup2(fds[1], 1);
+-            close(fds[1]);
+-        }
+-        execvp(prog, args);
+-        _exit(99);
+-    } else { // parent
+-        close(fds[1]);
+-        registerPoll(fds[0]);
+     }
++    registerPoll(fds[0]);
+     return 0;
+ }
+ 

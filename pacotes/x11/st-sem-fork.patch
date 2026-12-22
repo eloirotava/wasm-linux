@@ -1,0 +1,144 @@
+--- a/config.def.h
++++ b/config.def.h
+@@ -5,7 +5,7 @@
+  *
+  * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
+  */
+-static char *font = "Liberation Mono:pixelsize=12:antialias=true:autohint=true";
++static char *font = "DejaVu Sans Mono:pixelsize=14:antialias=true:autohint=true";
+ static int borderpx = 2;
+ 
+ /*
+@@ -74,7 +74,7 @@
+ static int bellvolume = 0;
+ 
+ /* default TERM value */
+-char *termname = "st-256color";
++char *termname = "xterm-256color";
+ 
+ /*
+  * spaces per tab
+--- a/config.mk
++++ b/config.mk
+@@ -21,7 +21,7 @@
+        `$(PKG_CONFIG) --libs freetype2`
+ 
+ # flags
+-STCPPFLAGS = -DVERSION=\"$(VERSION)\" -D_XOPEN_SOURCE=600
++STCPPFLAGS = -DVERSION=\"$(VERSION)\" -D_GNU_SOURCE
+ STCFLAGS = $(INCS) $(STCPPFLAGS) $(CPPFLAGS) $(CFLAGS)
+ STLDFLAGS = $(LIBS) $(LDFLAGS)
+ 
+--- a/st.c
++++ b/st.c
+@@ -9,6 +9,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <signal.h>
++#include <spawn.h>
+ #include <sys/ioctl.h>
+ #include <sys/select.h>
+ #include <sys/types.h>
+@@ -152,7 +153,7 @@
+ 	int narg;              /* nb of args */
+ } STREscape;
+ 
+-static void execsh(char *, char **);
++static void execsh(char *, char **, const char *);
+ static void stty(char **);
+ static void sigchld(int);
+ static void ttywriteraw(const char *, size_t);
+@@ -658,8 +659,12 @@
+ }
+ 
+ void
+-execsh(char *cmd, char **args)
++execsh(char *cmd, char **args, const char *tty)
+ {
++	posix_spawn_file_actions_t acoes;
++	posix_spawnattr_t atributos;
++	sigset_t sinais;
++	int erro;
+ 	char *sh, *prog, *arg;
+ 	const struct passwd *pw;
+ 
+@@ -698,15 +703,25 @@
+ 	setenv("HOME", pw->pw_dir, 1);
+ 	setenv("TERM", termname, 1);
+ 
+-	signal(SIGCHLD, SIG_DFL);
+-	signal(SIGHUP, SIG_DFL);
+-	signal(SIGINT, SIG_DFL);
+-	signal(SIGQUIT, SIG_DFL);
+-	signal(SIGTERM, SIG_DFL);
+-	signal(SIGALRM, SIG_DFL);
+-
+-	execvp(prog, args);
+-	_exit(1);
++	sigemptyset(&sinais);
++	sigaddset(&sinais, SIGCHLD);
++	sigaddset(&sinais, SIGHUP);
++	sigaddset(&sinais, SIGINT);
++	sigaddset(&sinais, SIGQUIT);
++	sigaddset(&sinais, SIGTERM);
++	sigaddset(&sinais, SIGALRM);
++	posix_spawnattr_init(&atributos);
++	posix_spawnattr_setflags(&atributos,
++	                         POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGDEF);
++	posix_spawnattr_setsigdefault(&atributos, &sinais);
++	posix_spawn_file_actions_init(&acoes);
++	posix_spawn_file_actions_addopen(&acoes, 0, tty, O_RDWR, 0);
++	posix_spawn_file_actions_adddup2(&acoes, 0, 1);
++	posix_spawn_file_actions_adddup2(&acoes, 0, 2);
++	if ((erro = posix_spawnp(&pid, prog, &acoes, &atributos, args, environ)))
++		die("%s: %s\n", prog, strerror(erro));
++	posix_spawn_file_actions_destroy(&acoes);
++	posix_spawnattr_destroy(&atributos);
+ }
+ 
+ void
+@@ -780,37 +795,13 @@
+ 	if (openpty(&m, &s, NULL, NULL, NULL) < 0)
+ 		die("openpty failed: %s\n", strerror(errno));
+ 
+-	switch (pid = fork()) {
+-	case -1:
+-		die("fork failed: %s\n", strerror(errno));
+-		break;
+-	case 0:
+-		close(iofd);
+-		close(m);
+-		setsid(); /* create a new process group */
+-		dup2(s, 0);
+-		dup2(s, 1);
+-		dup2(s, 2);
+-		if (ioctl(s, TIOCSCTTY, NULL) < 0)
+-			die("ioctl TIOCSCTTY failed: %s\n", strerror(errno));
+-		if (s > 2)
+-			close(s);
+-#ifdef __OpenBSD__
+-		if (pledge("stdio getpw proc exec", NULL) == -1)
+-			die("pledge\n");
+-#endif
+-		execsh(cmd, args);
+-		break;
+-	default:
+-#ifdef __OpenBSD__
+-		if (pledge("stdio rpath tty proc", NULL) == -1)
+-			die("pledge\n");
+-#endif
+-		close(s);
+-		cmdfd = m;
+-		signal(SIGCHLD, sigchld);
+-		break;
+-	}
++	/* Sem fork() em wasm: o filho abre o terminal já na sessão nova, o que
++	 * faz dele o terminal de controle. */
++	execsh(cmd, args, ptsname(m));
++	close(s);
++	fcntl(m, F_SETFD, FD_CLOEXEC);
++	cmdfd = m;
++	signal(SIGCHLD, sigchld);
+ 	return cmdfd;
+ }
+ 

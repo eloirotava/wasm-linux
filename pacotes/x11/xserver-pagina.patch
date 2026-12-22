@@ -1,0 +1,473 @@
+--- a/dix/devices.c
++++ b/dix/devices.c
+@@ -656,6 +656,11 @@
+ /**
+  * Device control function for the Virtual Core Pointer.
+  */
++static void
++CorePointerCtrl(DeviceIntPtr dev, PtrCtrl *ctrl)
++{
++}
++
+ int
+ CorePointerProc(DeviceIntPtr pDev, int what)
+ {
+@@ -686,7 +691,7 @@
+ 
+         if (!InitPointerDeviceStruct
+             ((DevicePtr) pDev, map, NBUTTONS, btn_labels,
+-             (PtrCtrlProcPtr) NoopDDA, GetMotionHistorySize(), NAXES,
++             CorePointerCtrl, GetMotionHistorySize(), NAXES,
+              axes_labels)) {
+             ErrorF("Could not initialize device '%s'. Out of memory.\n",
+                    pDev->name);
+--- a/dix/resource.c
++++ b/dix/resource.c
+@@ -428,9 +428,15 @@
+ 
+ static struct ResourceType *resourceTypes;
+ 
++static int
++DeleteNoop(void *value, XID id)
++{
++    return Success;
++}
++
+ static const struct ResourceType predefTypes[] = {
+     [RT_NONE & (RC_LASTPREDEF - 1)] = {
+-                                       .deleteFunc = (DeleteType) NoopDDA,
++                                       .deleteFunc = DeleteNoop,
+                                        .sizeFunc = GetDefaultBytes,
+                                        .findSubResFunc = DefaultFindSubRes,
+                                        .errorValue = BadValue,
+--- a/fb/fbscreen.c
++++ b/fb/fbscreen.c
+@@ -90,6 +90,16 @@
+     dixSetPrivate(&pWindow->devPrivates, fbGetWinPrivateKey(pWindow), pPixmap);
+ }
+ 
++static void
++fbDestroyColormapNoop(ColormapPtr pmap)
++{
++}
++
++static void
++fbStoreColorsNoop(ColormapPtr pmap, int n, xColorItem *defs)
++{
++}
++
+ Bool
+ fbSetupScreen(ScreenPtr pScreen, void *pbits, /* pointer to screen bitmap */
+               int xsize,        /* in pixels */
+@@ -119,11 +129,11 @@
+     pScreen->UnrealizeFont = fbUnrealizeFont;
+     pScreen->CreateGC = fbCreateGC;
+     pScreen->CreateColormap = fbInitializeColormap;
+-    pScreen->DestroyColormap = (void (*)(ColormapPtr)) NoopDDA;
++    pScreen->DestroyColormap = fbDestroyColormapNoop;
+     pScreen->InstallColormap = fbInstallColormap;
+     pScreen->UninstallColormap = fbUninstallColormap;
+     pScreen->ListInstalledColormaps = fbListInstalledColormaps;
+-    pScreen->StoreColors = (void (*)(ColormapPtr, int, xColorItem *)) NoopDDA;
++    pScreen->StoreColors = fbStoreColorsNoop;
+     pScreen->ResolveColor = fbResolveColor;
+     pScreen->BitmapToRegion = fbPixmapToRegion;
+ 
+--- a/hw/vfb/InitInput.c
++++ b/hw/vfb/InitInput.c
+@@ -42,6 +42,7 @@
+ #include "xserver-properties.h"
+ #include "exevents.h"
+ #include "extinit.h"
++#include "pagina.h"
+ 
+ void
+ ProcessInputEvents(void)
+@@ -78,10 +79,15 @@
+     return Success;
+ }
+ 
++static void
++vfbPtrCtrl(DeviceIntPtr pDevice, PtrCtrl *ctrl)
++{
++}
++
+ static int
+ vfbMouseProc(DeviceIntPtr pDevice, int onoff)
+ {
+-#define NBUTTONS 3
++#define NBUTTONS 7
+ #define NAXES 2
+ 
+     BYTE map[NBUTTONS + 1];
+@@ -91,9 +97,8 @@
+ 
+     switch (onoff) {
+     case DEVICE_INIT:
+-        map[1] = 1;
+-        map[2] = 2;
+-        map[3] = 3;
++        for (int i = 1; i <= NBUTTONS; i++)
++            map[i] = i;
+ 
+         btn_labels[0] = XIGetKnownProperty(BTN_LABEL_PROP_BTN_LEFT);
+         btn_labels[1] = XIGetKnownProperty(BTN_LABEL_PROP_BTN_MIDDLE);
+@@ -103,7 +108,7 @@
+         axes_labels[1] = XIGetKnownProperty(AXIS_LABEL_PROP_REL_Y);
+ 
+         InitPointerDeviceStruct(pDev, map, NBUTTONS, btn_labels,
+-                                (PtrCtrlProcPtr) NoopDDA,
++                                vfbPtrCtrl,
+                                 GetMotionHistorySize(), NAXES, axes_labels);
+         break;
+ 
+@@ -137,6 +142,9 @@
+     xiclass = MakeAtom(XI_KEYBOARD, sizeof(XI_KEYBOARD) - 1, TRUE);
+     AssignTypeAndName(k, xiclass, "Xvfb keyboard");
+     (void) mieqInit();
++    paginaMouse = p;
++    paginaTeclado = k;
++    paginaIniciaEntrada();
+ }
+ 
+ void
+--- a/hw/vfb/InitOutput.c
++++ b/hw/vfb/InitOutput.c
+@@ -67,6 +67,7 @@
+ #include "miline.h"
+ #include "glx_extinit.h"
+ #include "randrstr.h"
++#include "pagina.h"
+ 
+ #define VFB_DEFAULT_WIDTH      1280
+ #define VFB_DEFAULT_HEIGHT     1024
+@@ -948,6 +949,9 @@
+     pvfb->closeScreen = pScreen->CloseScreen;
+     pScreen->CloseScreen = vfbCloseScreen;
+ 
++    if (!paginaIniciaTela(pScreen))
++        return FALSE;
++
+     return ret;
+ 
+ }                               /* end vfbScreenInit */
+@@ -958,6 +962,8 @@
+     int i;
+     int NumFormats = 0;
+ 
++    paginaInicia();
++
+     /* initialize pixmap formats */
+ 
+     /* must have a pixmap depth to match every screen depth */
+--- a/hw/vfb/meson.build
++++ b/hw/vfb/meson.build
+@@ -1,6 +1,7 @@
+ srcs = [
+     'InitInput.c',
+     'InitOutput.c',
++    'pagina.c',
+     '../../mi/miinitext.c',
+     '../../mi/miinitext.h',
+ ]
+--- a/mi/miscrinit.c
++++ b/mi/miscrinit.c
+@@ -215,6 +215,16 @@
+         pPix->drawable.pScreen->devPrivate = (void *) pPix;
+ }
+ 
++static void
++miBlockHandlerNoop(ScreenPtr pScreen, void *timeout)
++{
++}
++
++static void
++miWakeupHandlerNoop(ScreenPtr pScreen, int result)
++{
++}
++
+ Bool
+ miScreenInit(ScreenPtr pScreen, void *pbits,  /* pointer to screen bits */
+              int xsize, int ysize,      /* in pixels */
+@@ -275,8 +285,8 @@
+     /* CreateColormap, DestroyColormap, InstallColormap, UninstallColormap */
+     /* ListInstalledColormaps, StoreColors, ResolveColor */
+     /* BitmapToRegion */
+-    pScreen->BlockHandler = (ScreenBlockHandlerProcPtr) NoopDDA;
+-    pScreen->WakeupHandler = (ScreenWakeupHandlerProcPtr) NoopDDA;
++    pScreen->BlockHandler = miBlockHandlerNoop;
++    pScreen->WakeupHandler = miWakeupHandlerNoop;
+     pScreen->MarkWindow = miMarkWindow;
+     pScreen->MarkOverlappedWindows = miMarkOverlappedWindows;
+     pScreen->MoveWindow = miMoveWindow;
+--- a/os/utils.c
++++ b/os/utils.c
+@@ -1375,140 +1375,13 @@
+ int
+ System(const char *command)
+ {
+-    int pid, p;
+-    void (*csig) (int);
+-    int status;
+-
+-    if (!command)
+-        return 1;
+-
+-    csig = OsSignal(SIGCHLD, SIG_DFL);
+-    if (csig == SIG_ERR) {
+-        perror("signal");
+-        return -1;
+-    }
+-    DebugF("System: `%s'\n", command);
+-
+-    switch (pid = fork()) {
+-    case -1:                   /* error */
+-        p = -1;
+-        break;
+-    case 0:                    /* child */
+-        if (setgid(getgid()) == -1)
+-            _exit(127);
+-        if (setuid(getuid()) == -1)
+-            _exit(127);
+-        execl("/bin/sh", "sh", "-c", command, (char *) NULL);
+-        _exit(127);
+-    default:                   /* parent */
+-        do {
+-            p = waitpid(pid, &status, 0);
+-        } while (p == -1 && errno == EINTR);
+-
+-    }
+-
+-    if (OsSignal(SIGCHLD, csig) == SIG_ERR) {
+-        perror("signal");
+-        return -1;
+-    }
+-
+-    return p == -1 ? -1 : status;
++    return command ? system(command) : 1;
+ }
+ 
+-static struct pid {
+-    struct pid *next;
+-    FILE *fp;
+-    int pid;
+-} *pidlist;
+-
+ void *
+ Popen(const char *command, const char *type)
+ {
+-    struct pid *cur;
+-    FILE *iop;
+-    int pdes[2], pid;
+-
+-    if (command == NULL || type == NULL)
+-        return NULL;
+-
+-    if ((*type != 'r' && *type != 'w') || type[1])
+-        return NULL;
+-
+-    if ((cur = malloc(sizeof(struct pid))) == NULL)
+-        return NULL;
+-
+-    if (pipe(pdes) < 0) {
+-        free(cur);
+-        return NULL;
+-    }
+-
+-    /* Ignore the smart scheduler while this is going on */
+-#ifdef HAVE_SETITIMER
+-    if (SmartSchedulePause() < 0) {
+-        close(pdes[0]);
+-        close(pdes[1]);
+-        free(cur);
+-        perror("signal");
+-        return NULL;
+-    }
+-#endif
+-
+-    switch (pid = fork()) {
+-    case -1:                   /* error */
+-        close(pdes[0]);
+-        close(pdes[1]);
+-        free(cur);
+-#ifdef HAVE_SETITIMER
+-        if (SmartScheduleEnable() < 0)
+-            perror("signal");
+-#endif
+-        return NULL;
+-    case 0:                    /* child */
+-        if (setgid(getgid()) == -1)
+-            _exit(127);
+-        if (setuid(getuid()) == -1)
+-            _exit(127);
+-        if (*type == 'r') {
+-            if (pdes[1] != 1) {
+-                /* stdout */
+-                dup2(pdes[1], 1);
+-                close(pdes[1]);
+-            }
+-            close(pdes[0]);
+-        }
+-        else {
+-            if (pdes[0] != 0) {
+-                /* stdin */
+-                dup2(pdes[0], 0);
+-                close(pdes[0]);
+-            }
+-            close(pdes[1]);
+-        }
+-        execl("/bin/sh", "sh", "-c", command, (char *) NULL);
+-        _exit(127);
+-    }
+-
+-    /* Avoid EINTR during stdio calls */
+-    OsBlockSignals();
+-
+-    /* parent */
+-    if (*type == 'r') {
+-        iop = fdopen(pdes[0], type);
+-        close(pdes[1]);
+-    }
+-    else {
+-        iop = fdopen(pdes[1], type);
+-        close(pdes[0]);
+-    }
+-
+-    cur->fp = iop;
+-    cur->pid = pid;
+-    cur->next = pidlist;
+-    pidlist = cur;
+-
+-    DebugF("Popen: `%s', fp = %p\n", command, iop);
+-
+-    return iop;
++    return popen(command, type);
+ }
+ 
+ /* fopen that drops privileges */
+@@ -1517,77 +1390,6 @@
+ {
+     FILE *iop;
+ 
+-#ifndef HAS_SAVED_IDS_AND_SETEUID
+-    struct pid *cur;
+-    int pdes[2], pid;
+-
+-    if (file == NULL || type == NULL)
+-        return NULL;
+-
+-    if ((*type != 'r' && *type != 'w') || type[1])
+-        return NULL;
+-
+-    if ((cur = malloc(sizeof(struct pid))) == NULL)
+-        return NULL;
+-
+-    if (pipe(pdes) < 0) {
+-        free(cur);
+-        return NULL;
+-    }
+-
+-    switch (pid = fork()) {
+-    case -1:                   /* error */
+-        close(pdes[0]);
+-        close(pdes[1]);
+-        free(cur);
+-        return NULL;
+-    case 0:                    /* child */
+-        if (setgid(getgid()) == -1)
+-            _exit(127);
+-        if (setuid(getuid()) == -1)
+-            _exit(127);
+-        if (*type == 'r') {
+-            if (pdes[1] != 1) {
+-                /* stdout */
+-                dup2(pdes[1], 1);
+-                close(pdes[1]);
+-            }
+-            close(pdes[0]);
+-        }
+-        else {
+-            if (pdes[0] != 0) {
+-                /* stdin */
+-                dup2(pdes[0], 0);
+-                close(pdes[0]);
+-            }
+-            close(pdes[1]);
+-        }
+-        execl("/bin/cat", "cat", file, (char *) NULL);
+-        _exit(127);
+-    }
+-
+-    /* Avoid EINTR during stdio calls */
+-    OsBlockSignals();
+-
+-    /* parent */
+-    if (*type == 'r') {
+-        iop = fdopen(pdes[0], type);
+-        close(pdes[1]);
+-    }
+-    else {
+-        iop = fdopen(pdes[1], type);
+-        close(pdes[0]);
+-    }
+-
+-    cur->fp = iop;
+-    cur->pid = pid;
+-    cur->next = pidlist;
+-    pidlist = cur;
+-
+-    DebugF("Fopen(%s), fp = %p\n", file, iop);
+-
+-    return iop;
+-#else
+     int ruid, euid;
+ 
+     ruid = getuid();
+@@ -1605,46 +1407,12 @@
+         return NULL;
+     }
+     return iop;
+-#endif                          /* HAS_SAVED_IDS_AND_SETEUID */
+ }
+ 
+ int
+ Pclose(void *iop)
+ {
+-    struct pid *cur, *last;
+-    int pstat;
+-    int pid;
+-
+-    DebugF("Pclose: fp = %p\n", iop);
+-    fclose(iop);
+-
+-    for (last = NULL, cur = pidlist; cur; last = cur, cur = cur->next)
+-        if (cur->fp == iop)
+-            break;
+-    if (cur == NULL)
+-        return -1;
+-
+-    do {
+-        pid = waitpid(cur->pid, &pstat, 0);
+-    } while (pid == -1 && errno == EINTR);
+-
+-    if (last == NULL)
+-        pidlist = cur->next;
+-    else
+-        last->next = cur->next;
+-    free(cur);
+-
+-    /* allow EINTR again */
+-    OsReleaseSignals();
+-
+-#ifdef HAVE_SETITIMER
+-    if (SmartScheduleEnable() < 0) {
+-        perror("signal");
+-        return -1;
+-    }
+-#endif
+-
+-    return pid == -1 ? -1 : pstat;
++    return pclose(iop);
+ }
+ 
+ int

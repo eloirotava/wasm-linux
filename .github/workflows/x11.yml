@@ -1,0 +1,43 @@
+name: x11
+on:
+  push:
+    branches: ['**']
+    paths: ['pacotes/x11/**', '.github/workflows/x11.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Só os pacotes gráficos: não precisam do kernel.
+  x11:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/x11
+          key: x11-${{ github.run_id }}
+          restore-keys: x11-
+      - run: "[ ! -d /tmp/x11 ] || nix copy --all --no-check-sigs --from file:///tmp/x11"
+      - name: Pacotes
+        run: nix build -L --keep-going --no-write-lock-file .#x11 -o resultado
+      # O que ficou pronto não é recompilado na próxima vez.
+      - if: always()
+        run: |
+          prontos=$(nix derivation show -r --no-write-lock-file .#x11 |
+            jq -r '(.derivations // .) | .[] | select(.env.PKG_CONFIG_PATH != null) | .outputs[].path' |
+            sed 's#^\([^/]\)#/nix/store/\1#' | while read -r p; do [ ! -e "$p" ] || echo "$p"; done)
+          rm -rf /tmp/x11
+          [ -z "$prontos" ] || nix copy --no-check-sigs --to file:///tmp/x11 $prontos
+          du -sh /tmp/x11
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/x11
+          key: x11-${{ github.run_id }}
+      - run: du -shL resultado/*; ls -lL resultado/*/bin

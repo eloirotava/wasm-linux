@@ -58,6 +58,8 @@
         src = wireguard-tools;
       };
 
+      x11 = pkgs.callPackage ./pacotes/x11 { inherit (escopo) stdenv zlib openssl; };
+
       # A mesma imagem em dois formatos: erofs para a sessão temporária e ext4
       # para o disco que fica no navegador.
       imagem = {
@@ -129,6 +131,7 @@
           wg
           ;
         kernel = escopo.linux;
+        x11 = pkgs.linkFarm "x11" (map (p: { name = p.pname; path = p; }) x11.pacotes);
         default = site;
       };
 
