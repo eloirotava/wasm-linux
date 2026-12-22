@@ -1,4 +1,10 @@
-[["tela"],["espera",3000],["roda","echo 'DesktopBackgroundColor=\"rgb:00/80/80\"' >> /etc/icewm/preferences; (DISPLAY=:0 icewmbg >/tmp/bg.log 2>&1 &) ; sleep 1; cat /tmp/bg.log"],
+[["tela"],["espera",3000],["confere","ps -o args","icewm"],
  ["clica",25,687],["espera",1200],["foto","menu"],
- ["clica",500,200],["espera",500],["clica",119,687],["espera",3000],["foto","terminal"],["digita","uname -a\n"],["espera",800],["digita","htop\n"],["espera",2500],["foto","htop"],
- ["roda","ps -o pid,args | grep -E 'ice|st$|Xv|htop'"]]
+ ["clica",57,576],["espera",3000],["confere","ps -o args","\nst\n"],
+ ["digita","echo "],["tecla","BracketLeft"],["digita","a"],["tecla","Quote"],["digita","o"],["tecla","Semicolon"],["digita"," "],["tecla","ShiftLeft","Period"],["digita"," arq\n"],["espera",800],
+ ["confere","cat /root/arq","^áõç\n$"],
+ ["arrasta",300,45,560,190],["espera",800],["foto","arrastada"],
+ ["clica",25,687],["espera",800],["clica",40,596],["espera",3000],["confere","ps -o args","htop"],["foto","htop"],
+ ["digita","q"],["espera",1500],["confere","ps -o args | grep -c '^st'","^1\n"],
+ ["clica",900,190],["espera",1500],["foto","fechada"],["confere","ps -o args | grep -c '^st'","^0\n"],
+ ["confere","df / | tail -1","vda|ext4|root"]]
