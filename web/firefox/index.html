@@ -138,6 +138,14 @@
         Services.prefs.setIntPref("browser.download.folderList", 2);
         Services.prefs.setStringPref("browser.download.dir", "/opfs/baixados");
         Services.prefs.setBoolPref("browser.download.useDownloadDir", true);
+        // Esta versão veio sem o leitor de PDF, mas ainda tenta abri-lo.
+        Services.prefs.setBoolPref("pdfjs.disabled", true);
+        ChromeUtils.importESModule("resource://pdf.js/PdfJs.sys.mjs").PdfJs.checkIsDefault();
+        const pdf = Cc["@mozilla.org/mime;1"].getService(Ci.nsIMIMEService)
+          .getFromTypeAndExtension("application/pdf", "pdf");
+        pdf.preferredAction = Ci.nsIHandlerInfo.saveToDisk;
+        pdf.alwaysAskBeforeHandling = false;
+        Cc["@mozilla.org/uriloader/handler-service;1"].getService(Ci.nsIHandlerService).store(pdf);
         window.baixados = [];
         (async () => {
           await IOUtils.makeDirectory("/opfs/baixados", { ignoreExisting: true });

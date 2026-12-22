@@ -154,7 +154,7 @@ if ((await salvo("busybox_1.35.0.orig.tar.bz2")).soma !==
 await ir("https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf");
 await cmd("Input.dispatchMouseEvent", { type: "mousePressed", x: 600, y: 600, button: "left", clickCount: 1 });
 await cmd("Input.dispatchMouseEvent", { type: "mouseReleased", x: 600, y: 600, button: "left", clickCount: 1 });
-await ate("PDF baixado", async () => (await js("!!document.querySelector('#baixados button')")) || (await salvo("compressed.tracemonkey-pldi-09.pdf")));
+await ate("PDF baixado", async () => (await js("!!document.querySelector('#baixados button')")) || (await salvo("compressed.tracemonkey-pldi-09.pdf")), 30);
 if (await salvo("compressed.tracemonkey-pldi-09.pdf")) dizer("a janela abriu sozinha");
 else await clicarEmSalvar();
 await ate("PDF salvo fora", () => salvo("compressed.tracemonkey-pldi-09.pdf"));
