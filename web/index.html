@@ -10,6 +10,7 @@
       body { display: flex; flex-direction: column; }
       #barra { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 8px;
         font: 13px system-ui, sans-serif; color: #bbb; background: #1c1c1c; }
+      #barra a { color: #8bf; }
       #estado { flex: 1 1 12em; }
       #terminal, #tela { flex: 1; min-height: 0; }
       #tela canvas { display: block; outline: none; }
@@ -28,6 +29,7 @@
     <div id="barra">
       <span id="estado" role="status">ligando…</span>
       <button id="alternar" disabled>Área de trabalho</button>
+      <a href="./firefox/" target="_blank">Firefox</a>
       <button id="baixar" disabled>Baixar cópia</button>
       <button id="restaurar" disabled>Restaurar cópia</button>
       <button id="apagar" disabled>Apagar disco</button>

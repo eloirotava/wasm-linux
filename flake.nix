@@ -118,6 +118,8 @@
         hash = "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==";
       };
 
+      firefox = pkgs.callPackage ./pacotes/firefox.nix { };
+
       site = pkgs.runCommand "caixas-site" { } ''
         mkdir -p $out/lowland $out/xterm
         cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
@@ -138,6 +140,7 @@
         cp ${rootfs} $out/rootfs.erofs
         gzip -9 -n < ${disco} > $out/rootfs.ext4.gz
         cp ${./web/tela.js} $out/tela.js
+        cp -r ${firefox} $out/firefox
         cp ${x11.arquivo} $out/x11.tar.gz
         sha256sum < ${x11.arquivo} | cut -c1-16 > $out/x11.tar.gz.versao
       '';
@@ -146,6 +149,7 @@
       packages.${system} = {
         inherit
           cloudflared
+          firefox
           htop
           rootfs
           site

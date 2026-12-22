@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Firefox em wasm</title>
+    <style>
+      html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+      canvas { display: block; outline: none; }
+      #capa { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center;
+        justify-items: center; gap: 1em; padding: 1em; text-align: center;
+        font: 15px system-ui, sans-serif; color: #ccc; background: #1c1c1c; }
+      #capa[hidden] { display: none; }
+      button { font: inherit; padding: 0.5em 1.5em; }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen" tabindex="0"></canvas>
+    <div id="capa">
+      <span id="estado" role="status">baixando…</span>
+      <button id="abrir" disabled>Abrir o Firefox</button>
+    </div>
+    <script type="module">
+      import { Gecko } from "./gecko.js";
+
+      const elemento = (id) => document.getElementById(id);
+      const estado = (texto) => (elemento("estado").textContent = texto);
+      const falhou = (e) => {
+        console.error(e);
+        elemento("capa").hidden = false;
+        estado(`não abriu: ${e?.message ?? e}`);
+      };
+      const parametros = new URLSearchParams(location.search);
+
+      const partes = new Map();
+      async function baixar(nome) {
+        const resposta = await fetch(new URL(nome, location.href));
+        if (!resposta.ok) throw new Error(`${nome}: HTTP ${resposta.status}`);
+        return resposta.body.pipeThrough(
+          new TransformStream({
+            transform(pedaco, saida) {
+              partes.set(nome, (partes.get(nome) ?? 0) + pedaco.length);
+              const total = [...partes.values()].reduce((a, b) => a + b);
+              estado(`baixando… ${Math.round(total / 1e6)} MB`);
+              saida.enqueue(pedaco);
+            },
+          }),
+        );
+      }
+
+      // Lê um tar no formato ustar sem copiar os arquivos.
+      function lerTar(dados) {
+        const texto = (inicio, tamanho) =>
+          new TextDecoder().decode(dados.subarray(inicio, inicio + tamanho)).split("\0")[0];
+        const arquivos = new Map();
+        const pastas = new Map([["", new Set()]]);
+        const filho = (caminho) => {
+          const barra = caminho.lastIndexOf("/");
+          const pai = caminho.slice(0, Math.max(barra, 0));
+          if (!pastas.has(pai)) {
+            pastas.set(pai, new Set());
+            filho(pai);
+          }
+          pastas.get(pai).add(caminho.slice(barra + 1));
+        };
+        for (let i = 0; dados[i]; ) {
+          const caminho = normalizar(`${texto(i + 345, 155)}/${texto(i, 100)}`);
+          const tamanho = parseInt(texto(i + 124, 12), 8);
+          const pasta = dados[i + 156] === 0x35;
+          if (caminho) filho(caminho);
+          if (!pasta) arquivos.set(caminho, dados.subarray(i + 512, i + 512 + tamanho));
+          else if (!pastas.has(caminho)) pastas.set(caminho, new Set());
+          i += 512 + Math.ceil(tamanho / 512) * 512;
+        }
+        return {
+          async stat(nome) {
+            const caminho = normalizar(nome);
+            const arquivo = arquivos.get(caminho);
+            if (arquivo) return { size: arquivo.length, isDir: false };
+            return pastas.has(caminho) ? { size: 0, isDir: true } : null;
+          },
+          async readdir(nome) {
+            const pasta = pastas.get(normalizar(nome));
+            if (!pasta) throw new Error(`pasta não existe: ${nome}`);
+            return [...pasta];
+          },
+          async readFile(nome) {
+            const arquivo = arquivos.get(normalizar(nome));
+            if (!arquivo) throw new Error(`arquivo não existe: ${nome}`);
+            return arquivo;
+          },
+        };
+      }
+      const normalizar = (nome) => nome.split("/").filter((p) => p && p !== ".").join("/");
+
+      async function abrir([motor, interfaceDoFirefox]) {
+        elemento("abrir").hidden = true;
+        estado("abrindo…");
+        const relay = new URL("../rede/wisp/", location.href);
+        relay.protocol = relay.protocol === "https:" ? "wss:" : "ws:";
+        const env = { GECKO_CHROME: "1", GECKO_NOWASMJIT: "1" };
+        // ?gpu=0 desenha sem WebGL.
+        if (parametros.get("gpu") !== "0") {
+          Object.assign(env, {
+            GECKO_GPU: "1", GECKO_GL_PASSTHROUGH: "1", GECKO_WR_DIRECT: "1", GECKO_APZ: "1",
+          });
+        }
+        const canvas = elemento("screen");
+        const gecko = new Gecko({
+          canvas,
+          width: innerWidth,
+          height: innerHeight,
+          wasm: { url: motor, compressed: true },
+          fs: interfaceDoFirefox,
+          profile: "firefox-perfil",
+          env,
+          wispUrl: relay.href,
+          print: (linha) => console.log(linha),
+          printErr: (linha) => console.warn(linha),
+        });
+        await gecko.init();
+        URL.revokeObjectURL(motor);
+        await gecko.load("chrome://browser/content/browser.xhtml");
+        elemento("capa").hidden = true;
+        canvas.focus();
+        const ajustar = () => gecko.resize(innerWidth, innerHeight);
+        await ajustar();
+        let espera;
+        addEventListener("resize", () => {
+          clearTimeout(espera);
+          espera = setTimeout(ajustar, 200);
+        });
+        window.gecko = gecko;
+      }
+
+      async function preparar() {
+        if (!crossOriginIsolated) throw new Error("faltam os cabeçalhos COOP/COEP; use o servir.js");
+        if (!WebAssembly.Suspending) {
+          throw new Error("este navegador não tem JSPI; use Chrome ou Edge atualizados");
+        }
+        // Duas abas gravando no mesmo perfil o estragariam.
+        const livre = await new Promise((ok) => {
+          void navigator.locks.request("firefox-perfil", { ifAvailable: true }, (trava) => {
+            ok(!!trava);
+            return trava && new Promise(() => {});
+          });
+        });
+        if (!livre) throw new Error("já está aberto em outra aba");
+
+        const prontos = await Promise.all([
+          baixar("gecko.wasm.zst")
+            .then((corpo) => new Response(corpo).blob())
+            .then((blob) => URL.createObjectURL(blob)),
+          baixar("interface.tar.gz")
+            .then((corpo) =>
+              new Response(corpo.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())
+            .then((dados) => lerTar(new Uint8Array(dados))),
+        ]);
+        estado("pronto");
+        // O navegador só libera o som depois de um clique.
+        elemento("abrir").onclick = () => abrir(prontos).catch(falhou);
+        elemento("abrir").disabled = false;
+      }
+      preparar().catch(falhou);
+    </script>
+  </body>
+</html>

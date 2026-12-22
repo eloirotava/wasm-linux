@@ -1,0 +1,42 @@
+name: firefox
+on:
+  push:
+    paths: ['pacotes/firefox.nix', 'web/firefox/**', 'relay.js', 'servir.js', 'testes/firefox.mjs', 'testes/wisp.mjs', '.github/workflows/firefox.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - run: |
+          nix build -L --no-write-lock-file .#firefox -o resultado
+          mkdir site && cp -rL resultado site/firefox && chmod -R u+w site
+          ls -l site/firefox
+          npm install --no-audit --no-fund
+      - name: Relay
+        run: |
+          node servir.js site 8080 & sleep 1
+          node testes/wisp.mjs http://127.0.0.1:8080/
+      - name: Firefox
+        run: |
+          node servir.js site 8080 & sleep 1
+          node testes/firefox.mjs http://127.0.0.1:8080/firefox/ 280
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-firefox
+          path: fotos
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox
+          path: site/firefox
