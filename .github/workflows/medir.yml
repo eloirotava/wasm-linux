@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: [nativo, lowland, v86, qemu-riscv64, qemu-amd64]
+        maquina: [nativo]
     env:
       GH_TOKEN: ${{ github.token }}
       M: ${{ matrix.maquina }}
@@ -26,8 +26,8 @@ jobs:
       - if: matrix.maquina == 'nativo'
         run: |
           docker pull -q alpine:latest
-          t() { n=$1; shift; s=$(date +%s.%N); docker exec a sh -c "$1" >/dev/null; f=$(date +%s.%N); echo "| nativo | $n | $(echo "$f - $s" | bc) s |"; }
-          docker run -d --name a alpine sleep 600
+          t() { n=$1; shift; s=$(date +%s.%N); docker exec alvo sh -c "$1" >/dev/null; f=$(date +%s.%N); echo "| nativo | $n | $(echo "$f - $s" | bc) s |"; }
+          docker run -d --name alvo alpine sleep 600
           t vazio true
           t "100 processos" 'i=0; while [ $i -lt 100 ]; do /bin/ls / >/dev/null; i=$((i+1)); done'
           t "sha256 de 16 MB" 'dd if=/dev/zero bs=1M count=16 2>/dev/null | sha256sum'
