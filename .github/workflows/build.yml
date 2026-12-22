@@ -1,0 +1,54 @@
+name: build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: |
+            accept-flake-config = true
+            require-sigs = true
+      # O kernel é a única peça que não vem do cache do Lowland.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/kernel
+          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+          restore-keys: kernel-
+      - name: Kernel
+        run: |
+          if [ -d "$RUNNER_TEMP/kernel" ]; then
+            nix copy --all --no-check-sigs --from "file://$RUNNER_TEMP/kernel" || true
+          fi
+          nix build -L --no-write-lock-file .#kernel -o kernel
+          ls -lL kernel/
+          rm -rf "$RUNNER_TEMP/kernel"
+          nix copy --to "file://$RUNNER_TEMP/kernel" ./kernel
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/kernel
+          key: kernel-${{ hashFiles('flake.nix', 'kernel.config') }}
+      - name: Página
+        run: |
+          nix build -L --no-write-lock-file .#site -o resultado
+          cp -rL resultado site && chmod -R u+w site
+          du -sh site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Teste dos namespaces
+        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.namespaces
