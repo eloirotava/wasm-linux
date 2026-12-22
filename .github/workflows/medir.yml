@@ -1,0 +1,39 @@
+# Experimento: quanto custa emular a máquina riscv64 inteira (kernel incluso)?
+name: medir
+on:
+  push:
+    branches: [medir-sistema-completo]
+permissions:
+  contents: read
+jobs:
+  tinyemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Ferramentas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.8.5 -R container2wasm/container2wasm -p '*linux-amd64.tar.gz' -p SHA256SUMS
+          sha256sum -c --ignore-missing SHA256SUMS
+          mkdir bin && tar -xzf container2wasm-*.tar.gz -C bin
+          gh release download -R bytecodealliance/wasmtime -p 'wasmtime-v*-x86_64-linux.tar.xz'
+          tar -xJf wasmtime-v*-x86_64-linux.tar.xz --strip-components=1 -C bin
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - name: Converter o Alpine riscv64
+        run: |
+          docker pull -q --platform linux/riscv64 riscv64/alpine:latest
+          c2w --target-arch=riscv64 riscv64/alpine:latest alpine.wasm
+          ls -l alpine.wasm
+          wasmtime compile alpine.wasm -o alpine.cwasm
+      - name: Medir
+        run: |
+          roda() { wasmtime run --allow-precompiled alpine.cwasm "$@"; }
+          echo "== partida"; time roda uname -a
+          echo "== 200 processos"; time roda sh -c 'i=0; while [ $i -lt 200 ]; do /bin/true; i=$((i+1)); done'
+          echo "== sha256 de 32 MB"; time roda sh -c 'dd if=/dev/zero bs=1M count=32 2>/dev/null | sha256sum'
+          echo "== o mesmo, x86 nativo"; docker pull -q alpine:latest
+          time docker run --rm alpine sh -c 'dd if=/dev/zero bs=1M count=32 2>/dev/null | sha256sum'
+          echo "== namespaces"; roda sh -c 'ls /proc/self/ns; unshare -p -f sh -c "echo pid=\$\$"' || true
