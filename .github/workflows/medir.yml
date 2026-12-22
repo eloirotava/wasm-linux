@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: [nativo]
+        maquina: [lowland, v86]
     env:
       GH_TOKEN: ${{ github.token }}
       M: ${{ matrix.maquina }}
@@ -41,6 +41,7 @@ jobs:
           mkdir pagina; cp medir/v86.html pagina/index.html; cd pagina
           gh release download latest -R copy/v86 -p libv86.js -p v86.wasm
           for b in seabios.bin vgabios.bin; do curl -fsSLO "https://raw.githubusercontent.com/copy/v86/master/bios/$b"; done
+          docker run --rm --platform linux/386 -v "$GITHUB_WORKSPACE/medir:/medir:ro" -v "$PWD:/saida" i386/alpine:3.25 sh /medir/extra.sh
           curl -fsSL -o alpine.iso https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/alpine-virt-3.25.1-x86.iso
       - if: startsWith(matrix.maquina, 'qemu')
         uses: docker/setup-qemu-action@v3

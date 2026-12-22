@@ -4,11 +4,24 @@ import { spawn } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
 const [nome, url] = process.argv.slice(2);
 const LIMITE = 120000;
-const CARGA = [
-  ["100 processos", "i=0; while [ $i -lt 100 ]; do /bin/ls / >/dev/null; i=$((i+1)); done"],
-  ["sha256 de 16 MB", "dd if=/dev/zero bs=1M count=16 2>/dev/null | sha256sum"],
-  ["laço no awk", "awk 'BEGIN{for(i=0;i<1000000;i++)s+=i%7;print s}'"],
+const PY = (n, e) => `python3 -c 's=0
+for i in range(${n}): s+=${e}
+print(s)'`;
+const USO = [
+  ["abrir o python", "python3 -c 'print(1)'"],
+  ["python, 1 milhão de somas inteiras", PY(1000000, "i%7")],
+  ["python, 1 milhão de contas com vírgula", PY(1000000, "i*0.5")],
 ];
+const CARGA = {
+  v86: [
+    ["(preparo)", "mkdir -p /m; mount -t iso9660 /dev/sda /m; ls /m | wc -l"],
+    ["apk add python3 (arquivos locais)", "apk add --no-network --allow-untrusted /m/*.apk | tail -1"],
+    ...USO,
+    ["C, 20 milhões de contas, x87", "/m/x87"],
+    ["C, 20 milhões de contas, SSE2", "/m/sse2"],
+  ],
+  lowland: [["apk add python3 (pela rede)", "apk add python3 | tail -1"], ...USO],
+}[nome];
 const zz = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn("google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu",
   "--user-data-dir=/tmp/perfil", "--remote-debugging-port=9377", "about:blank"], { stdio: "ignore" });
@@ -48,7 +61,7 @@ anota("até o shell", partida);
 if (partida !== null) {
   await zz(1000);
   for (const [i, [o, c]] of CARGA.entries()) {
-    await digita(`${c}; echo f''im${i}\r`);
+    await digita(`${c.replaceAll("\n", "\r")}; echo f''im${i}\r`);
     const s = await ate(new RegExp(`^fim${i}`, "m"));
     anota(o, s);
     if (s === null) break;

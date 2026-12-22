@@ -1,7 +1,7 @@
 <!doctype html><script src="libv86.js"></script><script>
 let texto = "";
 const e = new V86({ wasm_path: "v86.wasm", bios: { url: "seabios.bin" }, vga_bios: { url: "vgabios.bin" },
-  cdrom: { url: "alpine.iso" }, memory_size: 512 << 20, autostart: true, disable_keyboard: true });
+  cdrom: { url: "alpine.iso" }, hda: { url: "extra.iso" }, memory_size: 512 << 20, autostart: true, disable_keyboard: true });
 let entrou = false;
 e.add_listener("serial0-output-byte", (b) => {
   texto += String.fromCharCode(b);
