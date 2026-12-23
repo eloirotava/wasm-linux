@@ -1,0 +1,49 @@
+name: firefox-nativo
+# O Firefox como programa da máquina. Por enquanto, só o motor de JavaScript.
+on:
+  push:
+    branches: ['**']
+    paths: ['pacotes/firefox-nativo/**', 'testes/spidermonkey.sh', '.github/workflows/firefox-nativo.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spidermonkey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - id: caminho
+        run: |
+          echo "spidermonkey=$(nix eval --raw --no-write-lock-file .#spidermonkey.outPath)" >> "$GITHUB_OUTPUT"
+          echo "kernel=$(nix eval --raw --no-write-lock-file .#kernel.outPath | xargs basename)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-${{ steps.caminho.outputs.kernel }}
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - id: spidermonkey
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/spidermonkey
+          key: spidermonkey-${{ steps.caminho.outputs.spidermonkey }}
+      - if: steps.spidermonkey.outputs.cache-hit == 'true'
+        run: nix copy --all --no-check-sigs --from file:///tmp/spidermonkey
+      - name: spidermonkey
+        run: |
+          nix build -L --no-write-lock-file .#spidermonkey -o resultado
+          ls -lL resultado/bin
+          [ -d /tmp/spidermonkey ] || nix copy --no-check-sigs --to file:///tmp/spidermonkey "${{ steps.caminho.outputs.spidermonkey }}"
+      - if: steps.spidermonkey.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/spidermonkey
+          key: spidermonkey-${{ steps.caminho.outputs.spidermonkey }}
+      - name: Compilar dentro da máquina
+        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.spidermonkey

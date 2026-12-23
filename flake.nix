@@ -93,6 +93,9 @@
 
       clang = escopo.callPackage "${lowland-clang}/distro/by-name/clang/package.nix" { };
 
+      firefox-nativo = escopo.callPackage ./pacotes/firefox-nativo { inherit lowland; };
+      inherit (firefox-nativo) spidermonkey;
+
       nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
 
       # O que a máquina instala com `apk add`, além do repositório da Lowland.
@@ -215,6 +218,7 @@
           repositorio
           rootfs
           site
+          spidermonkey
           wg
           xfce4
           ;
@@ -244,6 +248,15 @@
             escopo.busybox
             escopo.make
             clang
+          ];
+          cpus = 4;
+        };
+        spidermonkey = escopo.vm-test.installedTest {
+          name = "caixas-spidermonkey";
+          init = ./testes/spidermonkey.sh;
+          contents = [
+            escopo.busybox
+            spidermonkey
           ];
           cpus = 4;
         };
