@@ -85,6 +85,7 @@ in
         --disable-strip \
         --enable-optimize=-O2 \
         --without-intl-api \
+        --without-system-zlib \
         --disable-readline || { tail -120 config.log; exit 1; }
       runHook postConfigure
     '';
