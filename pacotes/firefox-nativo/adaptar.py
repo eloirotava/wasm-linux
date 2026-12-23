@@ -130,13 +130,11 @@ trocar(
     ),
 )
 # uintptr_t é unsigned long em wasm32, e o PRIxPTR da musl é "x": só um aviso.
+trocar("js/src/js-cxxflags.mozbuild", ('+= ["-Werror=format"]', '+= ["-Wno-error=format"]'))
+# A biblioteca padrão do Rust deste alvo vem sem bitcode, e o LTO pede.
 trocar(
-    "build/moz.configure/warnings.configure",
-    (
-        "# Add compile-time warnings for unprotected functions and format functions",
-        'check_and_add_warning("-Wno-error=format")\n\n'
-        "# Add compile-time warnings for unprotected functions and format functions",
-    ),
+    "config/makefiles/rust.mk",
+    ("cargo_rustc_flags += -Clto$(if $(filter full,$(MOZ_LTO_RUST_CROSS)),=fat)\n", ""),
 )
 # Neste Linux todo programa é estático, com a libc++ dentro.
 trocar(
