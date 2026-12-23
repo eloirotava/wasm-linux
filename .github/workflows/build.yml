@@ -7,14 +7,18 @@ on:
   workflow_dispatch:
     inputs:
       passos:
-        description: Só estes passos de tela (ex. mousepad)
+        description: Só estes passos de tela, separados por espaço (ex. mousepad)
+      pagina:
+        description: Número de uma execução anterior, para testar a página dela sem remontar
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   # O kernel é a única peça que não vem do cache do Lowland.
   kernel:
+    if: ${{ !inputs.pagina }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     outputs:
@@ -159,3 +163,42 @@ jobs:
         with:
           name: site
           path: site
+
+  # Só o teste de tela, com a página que outra execução já montou.
+  tela:
+    if: ${{ inputs.pagina }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/download-artifact@v5
+        with:
+          name: site
+          path: site
+          run-id: ${{ inputs.pagina }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm install --no-audit --no-fund
+          pacotes/assinar.sh site "$RUNNER_TEMP/teste.pem" \
+            "$(nix build --no-link --print-out-paths --no-write-lock-file .#apk)/bin/apk"
+          node servir.js site 8080 & sleep 1
+          resultado=0
+          for p in ${{ inputs.passos || 'tela' }}; do
+            echo "== $p"
+            PASSOS=$(cat "testes/$p.passos.json") node --experimental-websocket --no-warnings \
+              testes/tela.mjs http://127.0.0.1:8080/ 240 || resultado=1
+            mkdir -p "todas/$p"; mv fotos/* "todas/$p/"
+          done
+          exit $resultado
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: todas
+          if-no-files-found: ignore
