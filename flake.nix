@@ -96,6 +96,7 @@
           inherit
             cloudflared
             htop
+            mousepad
             nano
             wg
             ;
@@ -162,6 +163,7 @@
         cp -rL ${escopo.jsPackages.lowland}/{dist,assets,LICENSE} $out/lowland/
         chmod -R u+w $out
         patch -p1 -d $out/lowland < ${./web/lowland-udp.patch}
+        patch -p1 -d $out/lowland < ${./web/lowland-ponteiros.patch}
         # A imagem é a nossa; as que vêm no pacote não são usadas.
         rm -f $out/lowland/assets/{rootfs,builder}.erofs
         for pacote in ${xterm} ${xterm-fit}; do

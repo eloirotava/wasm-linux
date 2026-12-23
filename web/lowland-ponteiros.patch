@@ -1,0 +1,15 @@
+--- a/dist/machine/worker.js
++++ b/dist/machine/worker.js
+@@ -988,6 +988,12 @@
+     const { __indirect_function_table } = instance.exports;
+     assert(__indirect_function_table instanceof WebAssembly.Table, "Invalid function table");
+     const f = __indirect_function_table.get(user_word_number(fn));
++    // Programs linked through Binaryen's --fpcast-emu give every function in
++    // the table one type: a fixed number of i64 parameters and an i64 result.
++    if (typeof f === "function" && f.length >= 16) {
++      return (...args) =>
++        f(...Array.from({ length: f.length }, (_, i) => BigInt(args[i] ?? 0)));
++    }
+     assert(typeof f === "function" && f.length === length, message);
+     return f;
+   }

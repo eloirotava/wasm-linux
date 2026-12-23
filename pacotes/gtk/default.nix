@@ -75,6 +75,8 @@ rec {
     patches = [ ];
     postPatch = ''
       patchShebangs --build .
+      # Só serve a outras linguagens, e pede uma libffi completa.
+      sed -i "/^subdir('girepository')/d" meson.build
       # Sem fork(): quem chama já trata a falha.
       sed -i 's/\bfork ()/((pid_t) -1)/' glib/gbacktrace.c glib/gspawn-posix.c glib/gtestutils.c gio/gtestdbus.c
       # Sem mmap() de arquivo: lê tudo para a memória.
