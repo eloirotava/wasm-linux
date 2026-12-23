@@ -15,11 +15,24 @@ let
     p.setuptools
   ]);
 
+  # O Meson testa funções ligando com --start-group, que o wasm-ld recusa: todo
+  # teste com mais de uma biblioteca responderia "não existe".
+  programa = pkgs.meson.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      sed -i 's/^\( *\)if isinstance(self.compiler.linker, (GnuLikeDynamicLinkerMixin.*/\1if False:/' \
+        mesonbuild/compilers/mixins/clike.py
+      grep -q 'if False:' mesonbuild/compilers/mixins/clike.py
+    '';
+    doCheck = false;
+    doInstallCheck = false;
+  });
+
   # O que não for pedido fica de fora.
   meson =
     args:
     x11.meson (
       {
+        inherit programa;
         mesonAutoFeatures = "disabled";
         # Quem corrige as chamadas de tipo trocado é o --fpcast-emu, no fim.
         NIX_CFLAGS_COMPILE = "-Wno-cast-function-type-mismatch";
@@ -100,7 +113,10 @@ rec {
 
   atk = meson {
     nome = "at-spi2-core";
-    deps = [ glib ];
+    deps = [
+      glib
+      libxml2
+    ];
     ferramentas = nativas;
     patches = [ ];
     mesonFlags = [

@@ -87,7 +87,10 @@ let
     );
 
   meson =
-    args:
+    {
+      programa ? pkgs.meson,
+      ...
+    }@args:
     montar (
       {
         NIX_CFLAGS_COMPILE = avisos;
@@ -96,10 +99,10 @@ let
           sed -i 's/ -Wl,--start-group / /g; s/ -Wl,--end-group//g' build.ninja
         '';
       }
-      // args
+      // removeAttrs args [ "programa" ]
       // {
         ferramentas = [
-          pkgs.meson
+          programa
           pkgs.ninja
         ]
         ++ (args.ferramentas or [ ]);
