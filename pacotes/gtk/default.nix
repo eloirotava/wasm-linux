@@ -324,6 +324,12 @@ rec {
     };
     deps = [ gtksourceview ];
     ferramentas = nativas ++ [ pkgs.desktop-file-utils ];
+    # Os menus se registram sozinhos ao iniciar; sem o "whole", o ligador os
+    # descarta, porque ninguém os cita pelo nome.
+    postPatch = ''
+      sed -i 's/^  link_with: \[/  link_whole: [/' mousepad/meson.build
+      grep -q 'link_whole: \[' mousepad/meson.build
+    '';
     mesonFlags = [
       "-Dgtksourceview4=enabled"
       "-Dkeyfile-settings=true"

@@ -1,7 +1,7 @@
 [["confere","apk update && apk add mousepad && echo instalado","instalado"],
  ["confere","mousepad --version 2>&1","Mousepad"],
  ["tela"],["espera",3000],
- ["roda","(DISPLAY=:0 mousepad /root/oi.txt >/tmp/mousepad.log 2>&1; echo saiu $? >>/tmp/mousepad.log) & sleep 15; cat /tmp/mousepad.log; ps -o pid,args"],
+ ["roda","(DISPLAY=:0 mousepad /root/oi.txt >/tmp/mousepad.log 2>&1; echo saiu $? >>/tmp/mousepad.log) >/dev/null 2>&1 & sleep 15; cat /tmp/mousepad.log; ps -o pid,args"],
  ["foto","mousepad"],
  ["confere","ps -o args","mousepad /root/oi.txt"],
  ["digita","oi do mousepad"],["espera",1500],["foto","mousepad-texto"],
