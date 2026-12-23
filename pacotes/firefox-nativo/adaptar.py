@@ -76,6 +76,17 @@ trocar(
     ),
 )
 
+# Ao quebrar, o Rust lista a pilha. Aqui ninguém consegue lê-la: responde "acabou"
+# (_URC_END_OF_STACK). O resto do que ele pede já vem na libc++abi.
+trocar(
+    "mfbt/Assertions.cpp",
+    (
+        "MOZ_BEGIN_EXTERN_C\n",
+        "MOZ_BEGIN_EXTERN_C\n\n#if defined(__wasm__)\n"
+        "int _Unwind_Backtrace(int (*)(void*, void*), void*) { return 5; }\n#endif\n",
+    ),
+)
+
 # Memória etiquetada é um mmap com nome: sem um, não há o outro.
 trocar(
     "mfbt/TaggedAnonymousMemory.h",
