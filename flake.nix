@@ -87,7 +87,10 @@
       nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
 
       # O que a máquina instala com `apk add`, além do repositório da Lowland.
-      repositorio = escopo.apk.mkRepository {
+      apk = escopo.callPackage "${lowland}/distro/build-support/apk" {
+        tools = escopo.apk-tools-host;
+      };
+      repositorio = apk.mkRepository {
         name = "wasm-linux";
         packages = {
           inherit
