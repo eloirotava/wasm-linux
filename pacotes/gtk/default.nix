@@ -18,7 +18,7 @@ let
   # O Meson testa funções ligando com --start-group, que o wasm-ld recusa: todo
   # teste com mais de uma biblioteca responderia "não existe".
   programa = pkgs.meson.overrideAttrs (old: {
-    postPatch = (old.postPatch or "") + ''
+    postPatch = toString (old.postPatch or "") + ''
       sed -i 's/^\( *\)if isinstance(self.compiler.linker, (GnuLikeDynamicLinkerMixin.*/\1if False:/' \
         mesonbuild/compilers/mixins/clike.py
       grep -q 'if False:' mesonbuild/compilers/mixins/clike.py
