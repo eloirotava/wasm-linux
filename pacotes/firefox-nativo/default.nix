@@ -91,7 +91,7 @@ in
 
     buildPhase = ''
       runHook preBuild
-      make -j$NIX_BUILD_CORES
+      make -k -j$NIX_BUILD_CORES
       runHook postBuild
     '';
 

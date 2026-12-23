@@ -88,6 +88,11 @@ trocar(
         '        and target.cpu != "wasm32"\n    ):',
     ),
 )
+# Neste Linux todo programa é estático, com a libc++ dentro.
+trocar(
+    "build/moz.configure/flags.configure",
+    ('    die("Firefox does not support linking statically with libstdc++")', "    pass"),
+)
 trocar(
     "build/moz.configure/toolchain.configure",
     (
