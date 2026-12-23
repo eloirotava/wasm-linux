@@ -1,0 +1,3 @@
+#!/bin/sh
+# Sem gerenciador de sessão: sair do Xfce é encerrar o painel (veja sessao-xfce).
+exec killall xfce4-panel

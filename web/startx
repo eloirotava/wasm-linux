@@ -1,0 +1,13 @@
+#!/bin/sh
+# Liga a área de trabalho e espera ela terminar; Ctrl+C encerra. Quem desenha a
+# tela é a página, avisada por /run/startx. O que abre: ~/.xinitrc, Xfce ou IceWM.
+[ -p /run/startx ] || { echo "startx: a página não está ouvindo" >&2; exit 1; }
+[ ! -e /run/tela-ligada ] || { echo "startx: a área de trabalho já está ligada" >&2; exit 1; }
+trap 'killall Xvfb 2>/dev/null; exit 130' INT TERM
+echo liga >/run/startx
+n=0
+until [ -e /run/tela-ligada ]; do
+  n=$((n + 1)); [ $n -lt 50 ] || { echo "startx: a página não respondeu" >&2; exit 1; }
+  sleep 0.2
+done
+while [ -e /run/tela-ligada ]; do sleep 0.5; done

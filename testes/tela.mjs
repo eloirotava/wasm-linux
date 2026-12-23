@@ -1,5 +1,5 @@
 // Abre a página e segue PASSOS, um JSON de [ação, argumentos…]: tela, espera,
-// clica, arrasta, digita, tecla, roda, confere, terminal, mostra e foto. Uma exceção na página ou
+// clica, arrasta, digita, tecla, roda, confere, terminal, mostra, visivel, recarrega e foto. Uma exceção na página ou
 // um "confere" que não bate reprova. Uso: node tela.mjs URL [segundos]; fotos em ./fotos.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -35,6 +35,8 @@ for(const [a,...r] of JSON.parse(process.env.PASSOS)){
   if(a==="arrasta"){const [x1,y1,x2,y2]=r;await mouse("mouseMoved",x1,y1);await zz(100);await mouse("mousePressed",x1,y1,"left");for(let i=1;i<=10;i++){await mouse("mouseMoved",x1+(x2-x1)*i/10,y1+(y2-y1)*i/10,"left");await zz(40)}await mouse("mouseReleased",x2,y2,"left")}
   if(a==="tecla"){const teclas=r.map((code)=>({code,key:"Unidentified"}));for(const k of teclas)await cmd("Input.dispatchKeyEvent",{type:"keyDown",...k});for(const k of teclas.reverse())await cmd("Input.dispatchKeyEvent",{type:"keyUp",...k});await zz(40)}
   if(a==="confere"){const saida=await js(`linux.run(["sh","-c",${JSON.stringify(r[0])}]).then(r=>new TextDecoder().decode(r.stdout)+new TextDecoder().decode(r.stderr))`);if(!new RegExp(r[1]).test(saida)){console.log("FALHOU",r[0],"esperava",r[1],"veio",JSON.stringify(saida));await foto("falhou");fim(1)}}
+  if(a==="visivel"){const q=`document.getElementById("tela").hidden!==${r[0]==="tela"}`;for(let i=0;i<200&&!await js(q);i++)await zz(200);if(!await js(q)){console.log("FALHOU: não está em",r[0]);await foto("falhou");fim(1)}}
+  if(a==="recarrega"){await js("window.linux=undefined;location.reload()");await zz(1500);await ate("!!window.linux && !document.getElementById('alternar').disabled")}
   if(a==="terminal")await js(`terminal.input(${JSON.stringify(r[0])})`);
   if(a==="mostra"){let v;for(let i=0;i<40&&!(v=new RegExp(r[0]).test(await term()));i++)await zz(250);if(!v){console.log("FALHOU o terminal não mostrou",r[0],"e sim",await term());await foto("falhou");fim(1)}}
   if(a==="foto")await foto(r[0]);
