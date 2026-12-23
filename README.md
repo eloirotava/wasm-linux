@@ -5,7 +5,7 @@ Não há emulação de CPU: o kernel é um módulo wasm e cada processo também.
 
 O kernel é o Linux 7.4 com o porte para wasm do
 [tombl/linux](https://github.com/tombl/linux) (feito para o 7.1.5), levado ao 7.4 em
-`pacotes/linux/`: totalmente desnecessário e igual a todos os anteriores. O porte e a base (musl,
+`pacotes/linux/`: totalmente desnecessário e igual a todos os anteriores. A base (musl,
 BusyBox, `apk` e pacotes para wasm32) é a
 [Lowland](https://github.com/tombl/distro). Este repositório acrescenta a
 configuração de rede para containers (veth, bridge, nf_tables), uma imagem
