@@ -72,6 +72,8 @@ let
     ac_add_options --disable-synth-speechd
     ac_add_options --disable-necko-wifi
     ac_add_options --disable-parental-controls
+    ac_add_options --disable-ctypes
+    ac_add_options --disable-forkserver
     ac_add_options --disable-audio-backends
     ac_add_options --without-wasm-sandboxed-libraries
     ac_add_options --with-libclang-path=${llvm.libclang.lib}/lib
@@ -116,6 +118,7 @@ in
     RUSTC = "${rust-toolchain.rustc}/bin/rustc";
     CARGO = "${rust-toolchain.cargo}/bin/cargo";
     WASM_MUSL_SYSROOT = "${stdenv.cc.libc}";
+    MMAP_ZINHO = "${mmap}/lib/libmmapzinho.a";
     REMENDOS_LIBC = "${lowland}/distro/by-name/rust-toolchain";
     MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE = "none";
     MOZ_BUILD_DATE = "20261223000000";

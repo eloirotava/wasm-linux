@@ -1,7 +1,6 @@
 /* A musl deste Linux não tem mmap(). Este cabeçalho o devolve por cima de
    malloc() e read(): veja mmap.c. */
 #pragma once
-#define __wasm_mman_original__
 #include <features.h>
 #include <stddef.h>
 #include <sys/types.h>

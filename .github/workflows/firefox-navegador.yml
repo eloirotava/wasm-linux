@@ -79,7 +79,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: registro
-          path: /tmp/*.log
+          path: |
+            /tmp/*.log
+            /tmp/wasm32.txt
       - if: always()
         uses: actions/cache/save@v4
         with:

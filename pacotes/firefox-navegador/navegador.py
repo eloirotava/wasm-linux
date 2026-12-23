@@ -4,6 +4,7 @@
 Vem depois de ../firefox-nativo/adaptar.py, que cuida do motor de JavaScript.
 """
 import pathlib
+import re
 import shutil
 import sys
 
@@ -88,3 +89,135 @@ trocar(
 
 # Não há fork(): nenhum processo filho para compilar.
 trocar("ipc/moz.build", ('    "app",\n', ""))
+trocar(
+    "ipc/chromium/src/base/process_util_linux.cc",
+    ("pid_t Fork() { return fork(); }", "pid_t Fork() { errno = ENOSYS; return -1; }"),
+)
+trocar("nsprpub/pr/src/md/unix/uxproces.c", ("process->md.pid = fork();", "process->md.pid = (errno = ENOSYS, -1);"))
+trocar("third_party/llama.cpp/ggml/src/ggml-c.c", ("const int child_pid = fork();", "const int child_pid = -1;"))
+
+# ---- Um executável só -------------------------------------------------------
+# Sem dlopen(), toda SharedLibrary vira biblioteca estática, e a libxul entra
+# inteira no programa firefox.
+trocar(
+    "python/mozbuild/mozbuild/frontend/emitter.py",
+    (
+        '        is_framework = context.get("IS_FRAMEWORK")\n\n        soname = context.get("SONAME")\n',
+        '        is_framework = context.get("IS_FRAMEWORK")\n\n        soname = context.get("SONAME")\n\n'
+        '        tudo_estatico = context.config.substs.get("TARGET_CPU") == "wasm32"\n'
+        "        if tudo_estatico:\n            shared_lib = shared_name = soname = None\n",
+    ),
+    (
+        '            symbols_file = context.get("SYMBOLS_FILE")\n',
+        '            symbols_file = None if tudo_estatico else context.get("SYMBOLS_FILE")\n',
+    ),
+)
+trocar(
+    "toolkit/library/build/moz.build",
+    ('if CONFIG["COMPILE_ENVIRONMENT"]:', 'if CONFIG["COMPILE_ENVIRONMENT"] and CONFIG["TARGET_CPU"] != "wasm32":'),
+)
+(raiz / "toolkit/library/vazio.list").write_text("")
+trocar(
+    "toolkit/library/moz.build",
+    (
+        '    GeneratedFile(\n        "buildid.cpp", script="gen_buildid.py", inputs=["!build/%s.list" % libxul_list]\n    )',
+        '    GeneratedFile("buildid.cpp", script="gen_buildid.py", inputs=["vazio.list"])',
+    ),
+)
+trocar(
+    "browser/app/moz.build",
+    (
+        'browser_linkage = "standalone"\n',
+        'browser_linkage = "standalone"\nif CONFIG["TARGET_CPU"] == "wasm32":\n'
+        '    browser_linkage = "dependent"\n    LDFLAGS += [TOPSRCDIR + "/libmmapzinho.a"]\n',
+    ),
+)
+# O NSS carregaria o softoken com dlopen(); a versão estática já existe.
+trocar("security/nss/lib/nss/nss.gyp", ("pk11wrap.gyp:pk11wrap'", "pk11wrap.gyp:pk11wrap_static'"))
+trocar(
+    "security/nss/nss.gyp",
+    ("            'cmd/certutil/certutil.gyp:certutil',\n", ""),
+    ("            'cmd/pk12util/pk12util.gyp:pk12util',\n", ""),
+)
+
+# ---- C e C++ ----------------------------------------------------------------
+trocar("config/external/icu/data/icu_data.S", ("__wasi__", "__wasm__"))
+trocar(
+    "ipc/chromium/src/third_party/libevent/linux/event2/event-config.h",
+    ("#define EVENT__SIZEOF_TIME_T 4", "#define EVENT__SIZEOF_TIME_T 8"),
+)
+trocar(
+    "third_party/sqlite3/src/moz.build",
+    ("DEFINES['SQLITE_ENABLE_CARRAY'] = 1", "DEFINES['SQLITE_ENABLE_CARRAY'] = 1\n\nif CONFIG['TARGET_CPU'] == 'wasm32':\n    DEFINES['HAVE_MREMAP'] = 0"),
+)
+trocar(
+    "third_party/abseil-cpp/absl/base/internal/direct_mmap.h",
+    (
+        "#if defined(__i386__) || defined(__ARM_ARCH_3__)",
+        "#if defined(__wasm__)\n  return ::mmap(start, length, prot, flags, fd, offset);\n"
+        "#elif defined(__i386__) || defined(__ARM_ARCH_3__)",
+    ),
+    (
+        "  return static_cast<int>(syscall(SYS_munmap, start, length));",
+        "#if defined(__wasm__)\n  return ::munmap(start, length);\n#else\n"
+        "  return static_cast<int>(syscall(SYS_munmap, start, length));\n#endif",
+    ),
+)
+trocar(
+    "third_party/abseil-cpp/absl/debugging/internal/examine_stack.cc",
+    ("    ucontext_t* context = reinterpret_cast<ucontext_t*>(vuc);\n#if defined(__aarch64__)",
+     "#if defined(__wasm__)\n    return nullptr;\n#else\n    ucontext_t* context = reinterpret_cast<ucontext_t*>(vuc);\n#endif\n"
+     "#if defined(__wasm__)\n#elif defined(__aarch64__)"),
+)
+trocar(
+    "toolkit/components/resistfingerprinting/nsUserCharacteristics.cpp",
+    ("    case FE_DOWNWARD:", "#ifdef FE_DOWNWARD\n    case FE_DOWNWARD:"),
+    ('      mode_str = "3";\n      break;\n', '      mode_str = "3";\n      break;\n#endif\n'),
+)
+# Sem js-ctypes: ele monta chamadas nativas na hora, o que o wasm não permite.
+trocar(
+    "toolkit/components/ctypes/ctypes.cpp",
+    (
+        "                                           JS::Handle<JSObject*> scope) {\n",
+        "                                           JS::Handle<JSObject*> scope) {\n"
+        '#ifndef BUILD_CTYPES\n  JS_ReportErrorASCII(cx, "js-ctypes is not available");\n  return false;\n#else\n',
+    ),
+    ("  JS::SetCTypesCallbacks(ctypes.toObjectOrNull(), &sCallbacks);\n\n  return true;\n}", "  JS::SetCTypesCallbacks(ctypes.toObjectOrNull(), &sCallbacks);\n\n  return true;\n#endif\n}"),
+)
+
+# ---- Rust -------------------------------------------------------------------
+rust = raiz / "third_party/rust"
+
+
+def caixote(nome, *trocas):
+    """Edita todos os arquivos de um caixote de terceiros e libera a conferência."""
+    pasta, mudou = rust / nome, 0
+    for p in [pasta / "Cargo.toml", *pasta.rglob("*.rs")]:
+        if not p.exists():
+            continue
+        s = novo = p.read_text()
+        for a, b in trocas:
+            novo = novo.replace(a, b)
+        if novo != s:
+            p.write_text(novo)
+            mudou += 1
+    if not mudou:
+        sys.exit(f"{nome}: nada para trocar")
+    c = pasta / ".cargo-checksum.json"
+    if c.exists():
+        c.write_text(re.sub(r'"files":\s*\{[^}]*\}', '"files":{}', c.read_text()))
+
+
+# Estes tratam wasm32 como "dentro de um navegador". Aqui é um Unix completo.
+um_unix = ('target_arch = "wasm32"', 'target_arch = "wasm64"')
+for nome in ("mls-rs-core", "uniffi_core", "wgpu-core", "wgpu-hal"):
+    caixote(nome, um_unix, ('not(target_family = "wasm")', "unix"))
+caixote("mio", ('target_family = "wasm", not(target_os = "wasi")', 'target_family = "wasm", not(unix)'))
+# Tabelas de 32 bits do ARM; no wasm quem faz as chamadas é a libc.
+caixote("linux-raw-sys", ('target_arch = "arm"', 'any(target_arch = "arm", target_arch = "wasm32")'))
+caixote(
+    "authenticator",
+    ('all(target_arch = "arm", target_endian = "little")', 'any(target_arch = "wasm32", all(target_arch = "arm", target_endian = "little"))'),
+)
+caixote("pkcs11-bindings", ('.allowlist_function("C_GetFunctionList")', '.allowlist_function("C_GetFunctionList")\n        .allowlist_type("CK_.*")'))
+trocar("servo/components/style/global_style_data.rs", ('all(unix, not(target_arch = "wasm32"))', "unix"))

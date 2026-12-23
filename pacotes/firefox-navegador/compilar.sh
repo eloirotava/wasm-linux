@@ -10,7 +10,8 @@ unset CONFIG_SITE
 # O que o clang embrulhado pelo Nix acrescenta, para o bindgen, que não passa por ele.
 BINDGEN_WASM=$(echo | $CXX -x c++ -E -v - 2>&1 | sed -n '/search starts here/,/End of search/{/^ /{s/^ /-isystem/;p}}' | tr '\n' ' ')
 export BINDGEN_WASM="-nostdinc $BINDGEN_WASM"
-echo "bindgen: $BINDGEN_WASM"
+# O mesmo para os caixotes que chamam o bindgen por conta própria.
+export BINDGEN_EXTRA_CLANG_ARGS_wasm32_unknown_linux_musl="--target=wasm32-unknown-linux-musl -fvisibility=default $BINDGEN_WASM"
 
 case $1 in
 configurar)
@@ -23,6 +24,9 @@ configurar)
     patch -p1 -d fonte/third_party/rust/libc < "$REMENDOS_LIBC/libc-0.2.186-compat.patch"
     patch -p1 -d fonte/third_party/rust/libc < "$REMENDOS_LIBC/libc-wasm32-linux.patch"
     sed -i 's/"files":{[^}]*}/"files":{}/' fonte/third_party/rust/libc/.cargo-checksum.json
+    cp "$MMAP_ZINHO" fonte/libmmapzinho.a
+    # Onde o código ainda trata wasm32 de um jeito próprio, para consulta.
+    grep -rnE 'target_arch = "wasm32"|target_family = "wasm"' fonte --include=*.rs --include=Cargo.toml > /tmp/wasm32.txt
   }
   cd fonte && ./mach --no-interactive configure
   ;;
