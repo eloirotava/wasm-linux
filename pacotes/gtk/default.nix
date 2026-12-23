@@ -360,7 +360,8 @@ rec {
       # Pastas de módulos da compilação, que aqui não existem: mesmo tamanho, sem o caminho.
       LC_ALL=C sed -i 's#/nix/store/[0-9a-z]\{32\}-#////////////////////////////////////////////#g' $out/bin/mousepad
       chmod 755 $out/bin/mousepad
-      cp -r ${mousepad-bruto}/share/{icons,applications} $out/share/
+      cp -r --no-preserve=mode ${mousepad-bruto}/share/{icons,applications} $out/share/
+      cp --no-preserve=mode ${pkgs.hicolor-icon-theme}/share/icons/hicolor/index.theme $out/share/icons/hicolor/
       cp -r ${gtksourceview}/share/gtksourceview-4 $out/share/
       cp ${gtk}/share/glib-2.0/schemas/*.xml ${mousepad-bruto}/share/glib-2.0/schemas/*.xml \
         $out/share/glib-2.0/schemas/
