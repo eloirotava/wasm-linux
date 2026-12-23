@@ -266,6 +266,12 @@ rec {
       sed -i '/atk-bridge.h/d; /atk_bridge_adaptor_init/d' gtk/a11y/gtkaccessibility.c
       # Só restariam módulos carregados com dlopen(): impressoras.
       sed -i "s/^subdir('modules')/cdata.set_quoted('GTK_PRINT_BACKENDS', ''')/; /Print backends:/d" meson.build
+      # As telas citam componentes pelo nome, que o GTK procuraria no executável com
+      # dlsym(). Aqui ele registra todos os seus e procura entre os registrados.
+      sed -i '/^_gtk_builder_resolve_type_lazily/,/^}/{/^{/,/^}/d}' gtk/gtkbuilder.c
+      sed -i '/^_gtk_builder_resolve_type_lazily/a {\n  gtk_test_register_all_types ();\n  return g_type_from_name (name);\n}' gtk/gtkbuilder.c
+      sed -i '0,/^#include "gtkbuilder.h"/s//&\n#include "gtktestutils.h"/' gtk/gtkbuilder.c
+      grep -q 'gtktestutils.h' gtk/gtkbuilder.c
       # Sem OpenGL no servidor X.
       sed -i 's/  if (!epoxy_has_glx (dpy))/  if (TRUE)/' gdk/x11/gdkglcontext-x11.c
     '';

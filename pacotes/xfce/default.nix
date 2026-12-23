@@ -249,6 +249,9 @@ rec {
         grep -q "''${p}_module_init" plugins/$p/meson.build
         sed -i "/^executable(/,/^)/s/^  link_with: \[/&plugin_$p,/" panel/meson.build
       done
+      # As telas de configuração citam este componente pelo nome.
+      sed -i 's/^  gtk_init (&argc, &argv);/&\n  g_type_ensure (XFCE_TYPE_TITLED_DIALOG);/' panel/main.c
+      grep -q XFCE_TYPE_TITLED_DIALOG panel/main.c
       # O painel por último: ele usa os plugins.
       sed -i "/^subdir('panel')/d; /^subdir('migrate')/d; /^subdir('wrapper')/d; s/^subdir('po')/subdir('panel')\n&/" meson.build
     '';
