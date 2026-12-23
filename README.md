@@ -58,7 +58,13 @@ programa só (`pacotes/gtk/`). O GTK chama funções por ponteiros de outro tipo
 que em wasm derruba o programa; o `wasm-opt --fpcast-emu` do Binaryen reescreve
 essas chamadas, e `web/lowland-ponteiros.patch` ensina a página a chamar programas
 convertidos. Com isso a libffi cabe em 80 linhas de C (`pacotes/gtk/ffi/`). Ficam
-de fora impressão, acessibilidade, D-Bus e traduções.
+de fora impressão, acessibilidade e traduções.
+
+`apk add xfce4` troca o IceWM pelo Xfce 4.20 (`pacotes/xfce/`): xfwm4, painel,
+xfdesktop, xfconf e o D-Bus. O painel carregaria os plugins com `dlopen()`; aqui
+os 11 vão dentro dele, numa tabela. O GLib abre programas só com `posix_spawn()`,
+e o GTK acha componentes das telas pelo nome sem `dlsym()`. `apk del xfce4` volta
+ao IceWM. Não há gerenciador de sessão nem o painel de configurações do Xfce.
 
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
