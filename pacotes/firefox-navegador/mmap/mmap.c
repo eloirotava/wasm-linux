@@ -23,8 +23,8 @@ struct regiao {
   struct regiao *proxima;
   char *base;
   size_t tamanho, vivas;
-  int fd; /* compartilhada e gravável: cópia do descritor, para gravar */
-  int compartilhada;
+  int fd; /* compartilhada: cópia do descritor, que segura o arquivo e grava */
+  int gravavel, compartilhada;
   dev_t dev;
   ino_t ino;
 };
@@ -45,7 +45,7 @@ static int le(int fd, char *p, size_t n, off_t pos) {
 
 static int grava(struct regiao *r) {
   struct stat s;
-  if (r->fd < 0) return 0;
+  if (!r->gravavel) return 0;
   if (fstat(r->fd, &s)) return -1;
   size_t n = r->tamanho < (uint64_t)s.st_size ? r->tamanho : (size_t)s.st_size;
   for (size_t i = 0; i < n;) {
@@ -118,7 +118,14 @@ void *mmap(void *onde, size_t n, int prot, int modo, int fd, off_t pos) {
         }
       }
       if (r) {
-        if ((prot & PROT_WRITE) && r->fd < 0) r->fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+        if (r->fd < 0 || ((prot & PROT_WRITE) && !r->gravavel)) {
+          int copia = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+          if (copia >= 0) {
+            if (r->fd >= 0) close(r->fd);
+            r->fd = copia;
+            r->gravavel = (prot & PROT_WRITE) != 0;
+          }
+        }
         r->vivas += arredonda(n);
         ret = r->base + pos;
       } else if (!errno) errno = ENOMEM;

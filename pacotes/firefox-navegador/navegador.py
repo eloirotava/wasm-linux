@@ -250,3 +250,37 @@ trocar(
 trocar("ipc/chromium/src/third_party/moz.build", ("            'libevent/epoll_sub.c',\n", ""))
 p = raiz / "mfbt/Assertions.cpp"
 p.write_text(p.read_text() + (aqui / "fim_de_thread.inc").read_text())
+
+# --- O que só apareceu ao ligar ---
+
+# Os interceptadores acham a função de verdade com dlsym().
+trocar("mozglue/moz.build", ('DIRS += ["interposers"]', 'DIRS += [] if CONFIG["TARGET_CPU"] == "wasm32" else ["interposers"]'))
+
+# Um processo só: nem rede nem abas à parte.
+trocar(
+    "netwerk/base/nsIOService.cpp",
+    ("  sUseSocketProcess = false;\n\n  if (PR_GetEnv", "  sUseSocketProcess = false;\n#if defined(__wasm__)\n  return false;\n#endif\n\n  if (PR_GetEnv"),
+)
+trocar(
+    "toolkit/xre/nsAppRunner.cpp",
+    (
+        "  gBrowserTabsRemoteAutostart = true;\n  E10sStatus status = kE10sEnabledByDefault;\n",
+        "#if defined(__wasm__)\n  gBrowserTabsRemoteStatus = kE10sForceDisabled;\n"
+        "  return gBrowserTabsRemoteAutostart;\n#endif\n\n"
+        "  gBrowserTabsRemoteAutostart = true;\n  E10sStatus status = kE10sEnabledByDefault;\n",
+    ),
+)
+trocar(
+    "browser/components/shell/HeadlessShell.sys.mjs",
+    ('browser.setAttribute("remote", "true");', 'browser.setAttribute("remote", String(Services.appinfo.browserTabsRemoteAutostart));'),
+)
+
+# Sem memfd sobra o shm_open(), que precisa da pasta /dev/shm. O tamanho vai com
+# uma escrita no fim: sem MMU, ftruncate() em arquivo vazio pede tudo contíguo.
+trocar(
+    "ipc/glue/SharedMemoryPlatform_posix.cpp",
+    ('#include "prenv.h"\n', '#include "prenv.h"\n#include <sys/stat.h>\n'),
+    ("    // Generic Unix: shm_open + shm_unlink\n", "    // Generic Unix: shm_open + shm_unlink\n#if defined(__wasm__)\n    mkdir(\"/dev/shm\", 01777);\n#endif\n"),
+    ("#if defined(HAVE_POSIX_FALLOCATE)", "#if defined(__wasm__)\n  if (HANDLE_EINTR(pwrite(fd.get(), \"\", 1, static_cast<off_t>(aSize) - 1)) == 1) {\n    fallocateError = mozilla::Some(0);\n  }\n#elif defined(HAVE_POSIX_FALLOCATE)"),
+    ("void* Platform::FindFreeAddressSpace(size_t aSize) {\n", "void* Platform::FindFreeAddressSpace(size_t aSize) {\n#if defined(__wasm__)\n  // Reservar endereços aqui seria alocar e zerar 1 GB só para uma sugestão.\n  return nullptr;\n#endif\n"),
+)

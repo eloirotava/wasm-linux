@@ -1,7 +1,7 @@
 #!/bin/busybox sh
 # O Firefox inteiro, sem janela, dentro da máquina.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin HOME=/tmp/casa
-export MOZ_FORCE_DISABLE_E10S=1 MOZ_HEADLESS=1 MOZ_CRASHREPORTER_DISABLE=1 LC_ALL=C.UTF-8
+export MOZ_LOG=SharedMemory:3 MOZ_FORCE_DISABLE_E10S=1 MOZ_HEADLESS=1 MOZ_CRASHREPORTER_DISABLE=1 LC_ALL=C.UTF-8
 mkdir -p /proc /tmp && mount -t proc proc /proc && mount -t tmpfs tmpfs /tmp
 sh /vm-test-setup-dev-fd 2>/dev/null
 mkdir -p $HOME /tmp/perfil
