@@ -3,7 +3,7 @@ name: kernel
 on:
   push:
     branches-ignore: [main]
-    paths: ['pacotes/linux/**', 'kernel.config', '.github/workflows/kernel.yml']
+    paths: ['pacotes/linux/**', 'flake.nix', 'kernel.config', '.github/workflows/kernel.yml']
   workflow_dispatch:
 
 permissions:
