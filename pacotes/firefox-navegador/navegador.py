@@ -129,7 +129,9 @@ trocar(
     (
         'browser_linkage = "standalone"\n',
         'browser_linkage = "standalone"\nif CONFIG["TARGET_CPU"] == "wasm32":\n'
-        '    browser_linkage = "dependent"\n    LDFLAGS += [TOPSRCDIR + "/libmmapzinho.a"]\n',
+        '    browser_linkage = "dependent"\n    LDFLAGS += [\n'
+        '        TOPSRCDIR + "/libmmapzinho.a",\n        "-Wl,--max-memory=4294967296",\n'
+        '        "-Wl,--error-limit=0",\n    ]\n',
     ),
 )
 # O NSS carregaria o softoken com dlopen(); a versão estática já existe.
@@ -232,3 +234,11 @@ caixote(
 )
 shutil.copy(aqui / "rustc-com-cache.sh", raiz / "rustc-com-cache.sh")
 trocar("config/makefiles/rust.mk", ("export RUSTC_WRAPPER=$(CCACHE)", "export RUSTC_WRAPPER=$(topsrcdir)/rustc-com-cache.sh"))
+
+trocar("widget/gtk/mozgtk/moz.build", ('["-Wl,--no-as-needed"]', "[]"), ('["-Wl,--as-needed"]', "[]"))
+trocar(
+    "build/gecko_templates.mozbuild",
+    ('if CONFIG["MOZ_GLUE_IN_PROGRAM"] and CONFIG["CC_TYPE"]', 'if CONFIG["TARGET_CPU"] != "wasm32" and CONFIG["MOZ_GLUE_IN_PROGRAM"] and CONFIG["CC_TYPE"]'),
+)
+# Outro programa com o Firefox inteiro dentro; "firefox -xpcshell" faz o mesmo.
+trocar("js/xpconnect/moz.build", ('DIRS += ["shell"]', 'if CONFIG["TARGET_CPU"] != "wasm32":\n    DIRS += ["shell"]'))

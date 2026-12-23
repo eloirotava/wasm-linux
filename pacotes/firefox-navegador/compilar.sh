@@ -40,6 +40,7 @@ compilar)
   cd fonte && ./mach --no-interactive build --keep-going -v
   fim=$?
   kill $vigia
+  [ $fim != 0 ] || tar -chf - -C ../obj/dist bin | zstd -T0 -6 > /tmp/dist-bin.tar.zst
   sccache --show-stats > /tmp/sccache.log
   exit $fim
   ;;
