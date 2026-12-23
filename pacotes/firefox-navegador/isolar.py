@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Isola bibliotecas estáticas de wasm, como se cada grupo fosse uma .so.
-Uso: isolar.py DESTINO --donas a.a b.a --todas a.a b.a c.a ...
+Uso: isolar.py DESTINO CAIRO_RENAME_H --donas a.a b.a --todas a.a b.a c.a ...
 
 O Firefox e o GTK trazem cada um a sua cairo, pixman, png e expat. Num executável
 só os nomes colidem. Aqui tudo o que as bibliotecas "donas" definem ganha o
-prefixo gtk__, nelas e em todas as que as usam.
+prefixo gtk__, nelas e em todas as que as usam. Fica de fora o que o Firefox já
+renomeia do lado dele: ali o nome comum quer dizer mesmo a cairo do GTK.
 """
 import pathlib
 import sys
@@ -170,11 +171,12 @@ def arquivo(dados, troca, definidos):
 def principal(args):
     destino = pathlib.Path(args[0])
     corte = args.index("--todas")
+    livres = {l.split()[1].encode() for l in open(args[1]) if l.startswith("#define cairo")}
     donas, todas = args[args.index("--donas") + 1 : corte], args[corte + 1 :]
     nomes = set()
     for a in donas:
         arquivo(pathlib.Path(a).read_bytes(), {}, nomes)
-    troca = {n: PREFIXO + n for n in nomes}
+    troca = {n: PREFIXO + n for n in nomes - livres}
     destino.mkdir(parents=True, exist_ok=True)
     for a in todas:
         (destino / pathlib.Path(a).name).write_bytes(arquivo(pathlib.Path(a).read_bytes(), troca, set()))

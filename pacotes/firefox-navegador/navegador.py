@@ -248,3 +248,5 @@ trocar(
     ('    SOURCES += ["/config/external/rlbox/rlbox_thread_locals.cpp"]', "    pass  # já vem de config/external/rlbox"),
 )
 trocar("ipc/chromium/src/third_party/moz.build", ("            'libevent/epoll_sub.c',\n", ""))
+p = raiz / "mfbt/Assertions.cpp"
+p.write_text(p.read_text() + (aqui / "fim_de_thread.inc").read_text())

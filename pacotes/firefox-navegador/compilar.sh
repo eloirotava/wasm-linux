@@ -35,7 +35,7 @@ configurar)
         case ${a##*/} in libcairo.a | libpixman-1.a | libpng16.a | libexpat.a | libharfbuzz.a | libfribidi.a | libz.a) donas+=("$a") ;; esac
       done
     done
-    python3 "$aqui/isolar.py" fonte/bib-gtk --donas "${donas[@]}" --todas "${todas[@]}" || exit 1
+    python3 "$aqui/isolar.py" fonte/bib-gtk fonte/gfx/cairo/cairo/src/cairo-rename.h --donas "${donas[@]}" --todas "${todas[@]}" || exit 1
     for a in fonte/bib-gtk/*.a; do llvm-ranlib "$a" && llvm-nm "$a" > /dev/null || exit 1; done
     llvm-nm fonte/bib-gtk/libcairo.a | grep ' [TU] ' | awk '{print $NF}' | sort -u | head -5
     # Onde o código ainda trata wasm32 de um jeito próprio, para consulta.
