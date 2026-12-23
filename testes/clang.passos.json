@@ -6,10 +6,12 @@
  ["roda", "cd /root/c && printf 'int resposta(void) { return 42; }\\n' >a.c && printf '#include <stdio.h>\\nint resposta(void);\\nint main(void) { printf(\"resposta %%d\\\\n\", resposta()); }\\n' >b.c && printf 'b: a.o b.o\\n\\tcc a.o b.o -o b\\n' >Makefile && time make -j2"],
  ["confere", "/root/c/b", "resposta 42"],
  ["roda", "cd /root/c && printf '#include <ncurses.h>\\nint main(void) { initscr(); box(stdscr, 0, 0); mvprintw(3, 5, \"ncurses compilado aqui dentro\"); refresh(); getch(); endwin(); return 0; }\\n' >tela.c && ls /include/ncurses.h /lib/libncurses* ; time cc tela.c -o tela -lncursesw || cc tela.c -o tela -lncurses"],
- ["digita", "/root/c/tela\n"],
- ["espera", 2500],
+ ["terminal", "/root/c/tela\r"],
+ ["mostra", "ncurses compilado aqui dentro"],
  ["foto", "1-ncurses"],
- ["digita", "q"],
+ ["terminal", "q"],
  ["espera", 500],
- ["roda", "free -m; du -sh /usr; date"],
- ["confere", "test -x /root/c/tela && echo existe", "existe"]]
+ ["terminal", "date +%z; cc --version | head -1\r"],
+ ["mostra", "-0300\\s+clang version"],
+ ["foto", "2-terminal"],
+ ["roda", "free -m; du -sh /usr; date"]]
