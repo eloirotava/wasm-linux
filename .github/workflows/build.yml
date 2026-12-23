@@ -156,6 +156,8 @@ jobs:
             testes/tela.mjs http://127.0.0.1:8080/ 150
           PASSOS=$(cat testes/xfce-menu.passos.json) node --experimental-websocket --no-warnings \
             testes/tela.mjs http://127.0.0.1:8080/ 150
+          PASSOS=$(cat testes/clang.passos.json) node --experimental-websocket --no-warnings \
+            testes/tela.mjs http://127.0.0.1:8080/ 150
       - if: always() && matrix.alvo == 'site'
         uses: actions/upload-artifact@v4
         with:

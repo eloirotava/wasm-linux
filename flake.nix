@@ -102,7 +102,9 @@
       repositorio = apk.mkRepository {
         name = "wasm-linux";
         packages = {
+          inherit (escopo) make;
           inherit
+            clang
             cloudflared
             gtk-dados
             htop

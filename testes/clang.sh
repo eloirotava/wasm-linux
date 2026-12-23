@@ -8,6 +8,7 @@ etapa() {
   "$@" || falha "$nome"
   echo "TEMPO $nome $(echo "$(agora) $antes" | awk '{printf "%.2f", $1 - $2}') s"
 }
+mkdir -p /proc && mount -t proc proc /proc
 cd /tmp || falha cd
 ls -lL /usr/bin/clang /usr/bin/wasm-ld; du -sh /usr
 etapa versao-1 clang --version
