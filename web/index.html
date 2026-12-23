@@ -44,7 +44,7 @@
       import { bootLinux } from "lowland";
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
       import { relay, temRelay } from "./rede.js";
-      import { abrirTela, fuso } from "./tela.js";
+      import { abrirTela, fuso, ouvirStartx } from "./tela.js";
       import { ligarPacotes } from "./pacotes.js";
       import { abrirDisco, apagarDisco, copiaDoDisco, restaurarDisco } from "./disco.js";
 
@@ -104,6 +104,7 @@
       let desligando = false;
       await linux.run(["hostname", "wasm-linux"]);
       if (saida === relay) await ligarPacotes(linux).catch((e) => console.warn("pacotes:", e));
+      const pedidosDeTela = await ouvirStartx(linux);
       // Como o rc.local de sempre: roda em segundo plano, a cada partida.
       await linux.run(["sh", "-c",
         "[ ! -x /etc/rc.local ] || { mkdir -p /var/log; setsid /etc/rc.local >/var/log/rc.local 2>&1 </dev/null & }"]);
@@ -170,11 +171,12 @@
         fit.fit();
         term.focus();
       };
-      elemento("alternar").onclick = async () => {
-        mostrarTela(elemento("tela").hidden);
-        if (telaLigada || elemento("tela").hidden) return;
+      const ligarTela = async () => {
+        mostrarTela(true);
+        if (telaLigada) return;
         telaLigada = true;
         try {
+          await linux.run(["touch", "/run/tela-ligada"]);
           const url = new URL("./x11.tar.gz", location.href).href;
           const registro = await abrirTela(linux, elemento("tela").firstElementChild, estado, url);
           if (desligando) return;
@@ -183,9 +185,15 @@
         } finally {
           telaLigada = false;
           mostrarTela(false);
+          if (!desligando) await linux.run(["rm", "-f", "/run/tela-ligada"]);
         }
       };
+      elemento("alternar").onclick = () =>
+        elemento("tela").hidden ? ligarTela() : mostrarTela(false);
       elemento("alternar").disabled = false;
+      void pedidosDeTela
+        .pipeTo(new WritableStream({ write: () => void ligarTela() }))
+        .catch((e) => desligando || erro(e));
 
       const shell = await linux.spawn(["sh", "-l"], {
         cwd: "/root",

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Log Out
+Name[pt_BR]=Sair
+Comment=Close the desktop and go back to the terminal
+Exec=xfce4-session-logout
+Icon=system-log-out
+Categories=System;X-XFCE;X-Xfce-Toplevel;
+OnlyShowIn=XFCE;

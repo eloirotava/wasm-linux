@@ -194,6 +194,7 @@
         cp ${./web/disco.js} $out/disco.js
         cp ${./web/disco-worker.js} $out/disco-worker.js
         cp ${./web/pacotes.js} $out/pacotes.js
+        cp ${./web/startx} $out/startx
         cp -r ${repositorio} $out/apk
         cp ${rootfs} $out/rootfs.erofs
         gzip -9 -n < ${disco} > $out/rootfs.ext4.gz

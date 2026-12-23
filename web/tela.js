@@ -26,6 +26,16 @@ export function fuso() {
   return `<${nome}>${minutos < 0 ? "-" : ""}${horas}${resto ? ":" + par(resto) : ""}`;
 }
 
+/** Põe o `startx` na máquina; devolve um fluxo que recebe algo a cada pedido dele. */
+export async function ouvirStartx(linux) {
+  const programa = await (await fetch(new URL("startx", import.meta.url))).arrayBuffer();
+  await linux.run(
+    ["sh", "-c", "cat >/bin/startx && chmod 755 /bin/startx; mkdir -p /run; rm -f /run/startx /run/tela-ligada; mkfifo /run/startx"],
+    { input: new Uint8Array(programa) },
+  );
+  return (await linux.spawn(["sh", "-c", "while :; do cat /run/startx; done"])).stdout;
+}
+
 /** Instala na máquina o pacote gráfico, se for outro ou se faltar. */
 async function instalar(linux, url, estado) {
   const versao = (await (await fetch(url + ".versao", { cache: "no-cache" })).text()).trim();

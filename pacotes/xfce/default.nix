@@ -290,6 +290,7 @@ rec {
   xfce4 = converter {
     nome = "xfce4";
     version = "4.20";
+    revisao = "1";
     programas = [
       "${dbus}/bin/dbus-daemon"
       "${dbus}/bin/dbus-send"
@@ -319,6 +320,8 @@ rec {
         -o $out/share/backgrounds/xfce/fundo.png
       cp ${./terminal.desktop} $out/share/applications/terminal.desktop
       install -Dm755 ${./exo-open} $out/bin/exo-open
+      install -Dm755 ${./xfce4-session-logout} $out/bin/xfce4-session-logout
+      cp ${./xfce4-session-logout.desktop} $out/share/applications/xfce4-session-logout.desktop
       cp ${./settings.ini} $out/etc/gtk-3.0/settings.ini
       cp ${./dbus-sessao.conf} $out/share/xfce4/dbus-sessao.conf
       install -Dm644 ${./xfce4-panel.xml} $out/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
