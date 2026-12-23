@@ -37,6 +37,8 @@ let
         # Quem corrige as chamadas de tipo trocado é o --fpcast-emu, no fim.
         NIX_CFLAGS_COMPILE = "-Wno-cast-function-type-mismatch";
         CC_FOR_BUILD = "${pkgs.stdenv.cc}/bin/cc";
+        # Mostra todos os erros de uma vez, em vez de parar no primeiro.
+        ninjaFlags = [ "-k0" ];
       }
       // args
       // {
@@ -261,7 +263,7 @@ rec {
       sed -i "s/^  atkbridge_dep  = dependency.*/  atkbridge_dep  = []/; /atk_pkgs += \['atk-bridge-2.0'\]/d" meson.build
       sed -i '/atk-bridge.h/d; /atk_bridge_adaptor_init/d' gtk/a11y/gtkaccessibility.c
       # Só restariam módulos carregados com dlopen(): impressoras.
-      sed -i "/^subdir('modules')/d; /Print backends:/d" meson.build
+      sed -i "s/^subdir('modules')/cdata.set_quoted('GTK_PRINT_BACKENDS', '')/; /Print backends:/d" meson.build
       # Sem OpenGL no servidor X.
       sed -i 's/  if (!epoxy_has_glx (dpy))/  if (TRUE)/' gdk/x11/gdkglcontext-x11.c
     '';
