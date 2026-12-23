@@ -4,6 +4,7 @@
  ["espera", 12000],
  ["clica", 55, 42],
  ["espera", 2500],
+ ["confere", "tr '\\0' '\\n' </proc/$(pidof xfce4-panel)/environ", "TZ=<-03>3"],
  ["foto", "1-menu"],
  ["tecla", "Escape"],
  ["espera", 600],

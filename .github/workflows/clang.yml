@@ -1,0 +1,49 @@
+name: clang
+# O LLVM inteiro, compilado para wasm: demora na primeira vez e depois vem do cache.
+on:
+  push:
+    branches: ['**']
+    paths: ['testes/clang.sh', '.github/workflows/clang.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - id: caminho
+        run: |
+          echo "clang=$(nix eval --raw --no-write-lock-file .#clang.outPath)" >> "$GITHUB_OUTPUT"
+          echo "kernel=$(nix eval --raw --no-write-lock-file .#kernel.outPath | xargs basename)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-${{ steps.caminho.outputs.kernel }}
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - id: clang
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/clang
+          key: clang-${{ steps.caminho.outputs.clang }}
+      - if: steps.clang.outputs.cache-hit == 'true'
+        run: nix copy --all --no-check-sigs --from file:///tmp/clang
+      - name: clang
+        run: |
+          nix build -L --no-write-lock-file .#clang -o resultado
+          ls -lL resultado/usr/bin; du -shL resultado/usr/*
+          [ -d /tmp/clang ] || nix copy --no-check-sigs --to file:///tmp/clang "${{ steps.caminho.outputs.clang }}"
+      - if: steps.clang.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/clang
+          key: clang-${{ steps.caminho.outputs.clang }}
+      - name: Compilar dentro da máquina
+        run: nix build -L --no-write-lock-file .#checks.x86_64-linux.clang

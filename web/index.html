@@ -44,7 +44,7 @@
       import { bootLinux } from "lowland";
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
       import { relay, temRelay } from "./rede.js";
-      import { abrirTela } from "./tela.js";
+      import { abrirTela, fuso } from "./tela.js";
       import { ligarPacotes } from "./pacotes.js";
       import { abrirDisco, apagarDisco, copiaDoDisco, restaurarDisco } from "./disco.js";
 
@@ -189,7 +189,7 @@
 
       const shell = await linux.spawn(["sh", "-l"], {
         cwd: "/root",
-        env: { HOME: "/root", TERM: "xterm-256color", PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+        env: { HOME: "/root", TERM: "xterm-256color", PATH: "/usr/sbin:/usr/bin:/sbin:/bin", TZ: fuso() },
         terminal: { rows: term.rows, columns: term.cols },
       });
       const teclas = shell.stdin.getWriter();

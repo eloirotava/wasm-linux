@@ -12,6 +12,12 @@
     url = "github:WireGuard/wireguard-tools/49ce333da02056ae7b22ee2aeb6afe8aaed79b19";
     flake = false;
   };
+  # A receita do clang ainda está em revisão (tombl/distro#437); as ferramentas
+  # são as mesmas do commit de cima.
+  inputs.lowland-clang = {
+    url = "github:tombl/distro/1ad462289c5d904a3269479d22e300f273c3a252";
+    flake = false;
+  };
   inputs.nixpkgs.follows = "lowland/nixpkgs";
 
   nixConfig = {
@@ -27,6 +33,7 @@
       lowland,
       cloudflared-rs,
       wireguard-tools,
+      lowland-clang,
       ...
     }:
     let
@@ -83,6 +90,8 @@
         inherit (escopo) stdenv;
         src = wireguard-tools;
       };
+
+      clang = escopo.callPackage "${lowland-clang}/distro/by-name/clang/package.nix" { };
 
       nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
 
@@ -195,6 +204,7 @@
     {
       packages.${system} = {
         inherit
+          clang
           cloudflared
           firefox
           htop
@@ -224,6 +234,16 @@
           init = ./testes/wireguard.sh;
           contents = base ++ [ wg ];
           cpus = 2;
+        };
+        clang = escopo.vm-test.installedTest {
+          name = "caixas-clang";
+          init = ./testes/clang.sh;
+          contents = [
+            escopo.busybox
+            escopo.make
+            clang
+          ];
+          cpus = 4;
         };
         # Os testes do próprio projeto, com uma Cloudflare falsa em 127.0.0.1.
         cloudflared = escopo.vm-test.installedTest {

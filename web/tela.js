@@ -17,6 +17,15 @@ faixa(96, "NumpadEnter ControlRight NumpadDivide PrintScreen AltRight - Home Arr
 faixa(117, "NumpadEqual - Pause - NumpadComma");
 faixa(125, "MetaLeft MetaRight ContextMenu");
 
+/** A hora local do navegador no formato POSIX, sem depender de tabela de fusos: "<-03>3". */
+export function fuso() {
+  const minutos = new Date().getTimezoneOffset();
+  const par = (n) => String(n).padStart(2, "0");
+  const horas = Math.floor(Math.abs(minutos) / 60), resto = Math.abs(minutos) % 60;
+  const nome = `${minutos > 0 ? "-" : "+"}${par(horas)}${resto ? par(resto) : ""}`;
+  return `<${nome}>${minutos < 0 ? "-" : ""}${horas}${resto ? ":" + par(resto) : ""}`;
+}
+
 /** Instala na máquina o pacote gráfico, se for outro ou se faltar. */
 async function instalar(linux, url, estado) {
   const versao = (await (await fetch(url + ".versao", { cache: "no-cache" })).text()).trim();
@@ -66,7 +75,7 @@ export async function abrirTela(linux, canvas, estado, url) {
 
   const x = await linux.spawn(["/bin/area-de-trabalho", `${largura}x${altura}`], {
     cwd: "/root",
-    env: { HOME: "/root", PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+    env: { HOME: "/root", PATH: "/usr/sbin:/usr/bin:/sbin:/bin", TZ: fuso() },
   });
   const entrada = x.stdin.getWriter();
   const enviar = (tipo, detalhe = 0, px = 0, py = 0) =>
