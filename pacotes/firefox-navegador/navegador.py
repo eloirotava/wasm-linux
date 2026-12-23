@@ -301,3 +301,10 @@ trocar(
         "remoteType = gMultiProcessBrowser\n            ? E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE\n            : E10SUtils.NOT_REMOTE;",
     ),
 )
+
+# As perguntas a dlsym() sobre o GTK, respondidas por uma tabela.
+(raiz / "widget/gtk/dlsym_wasm.cpp").write_text((aqui / "dlsym_wasm.cpp").read_text())
+trocar(
+    "widget/gtk/moz.build",
+    ('    "WindowSurfaceProvider.cpp",\n]\n', '    "WindowSurfaceProvider.cpp",\n]\n\nif CONFIG["TARGET_CPU"] == "wasm32":\n    SOURCES += ["dlsym_wasm.cpp"]\n'),
+)
