@@ -351,6 +351,8 @@ rec {
         call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
       wasm-opt --mvp-features $recursos -g --fpcast-emu --pass-arg=max-func-params@24 \
         ${mousepad-bruto}/bin/mousepad -o $out/bin/mousepad
+      # Pastas de módulos da compilação, que aqui não existem: mesmo tamanho, sem o caminho.
+      LC_ALL=C sed -i 's#/nix/store/[0-9a-z]\{32\}-#////////////////////////////////////////////#g' $out/bin/mousepad
       chmod 755 $out/bin/mousepad
       cp -r ${mousepad-bruto}/share/{icons,applications} $out/share/
       cp -r ${gtksourceview}/share/gtksourceview-4 $out/share/
