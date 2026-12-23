@@ -210,7 +210,7 @@ def caixote(nome, *trocas):
 
 # Estes tratam wasm32 como "dentro de um navegador". Aqui é um Unix completo.
 um_unix = ('target_arch = "wasm32"', 'target_arch = "wasm64"')
-for nome in ("mls-rs-core", "uniffi_core", "wgpu-core", "wgpu-hal"):
+for nome in ("mls-rs-core", "uniffi_core", "wgpu-core", "wgpu-hal", "wgpu-types"):
     caixote(nome, um_unix, ('not(target_family = "wasm")', "unix"))
 caixote("mio", ('target_family = "wasm", not(target_os = "wasi")', 'target_family = "wasm", not(unix)'))
 # Tabelas de 32 bits do ARM; no wasm quem faz as chamadas é a libc.
