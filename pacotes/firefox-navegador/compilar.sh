@@ -17,8 +17,7 @@ configurar)
   [ -d fonte ] || {
     mkdir fonte
     tar -xJf "$src" -C fonte --strip-components=1 \
-      --exclude='*/testing/web-platform/tests' --exclude='*/js/src/tests' \
-      --exclude='*/js/src/jit-test' --exclude='*/mobile/android'
+      --exclude='*/testing/web-platform/tests'
     python3 -I "$aqui/../firefox-nativo/adaptar.py" fonte &&
       python3 -I "$aqui/navegador.py" fonte || exit 1
     patch -p1 -d fonte/third_party/rust/libc < "$REMENDOS_LIBC/libc-0.2.186-compat.patch"
