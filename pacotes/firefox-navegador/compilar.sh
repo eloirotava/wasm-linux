@@ -31,6 +31,16 @@ configurar)
   cd fonte && ./mach --no-interactive configure
   ;;
 compilar)
+  # Vigia: anota o estado do servidor e derruba a compilação que emudecer.
+  (while sleep 300; do
+    { date; free -m | sed -n 2,3p; ps -eo etimes,pcpu,rss,args --sort=-rss | head -8 | cut -c1-160; } >> /tmp/vigia.log
+    [ $(($(date +%s) - $(stat -c %Y /tmp/compilar.log))) -lt 2400 ] || { echo "40 min sem saída" >> /tmp/vigia.log; pkill -x gmake; pkill -x cargo; }
+  done) &
+  vigia=$!
   cd fonte && ./mach --no-interactive build --keep-going -v
+  fim=$?
+  kill $vigia
+  sccache --show-stats > /tmp/sccache.log
+  exit $fim
   ;;
 esac

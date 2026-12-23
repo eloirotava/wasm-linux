@@ -221,3 +221,14 @@ caixote(
 )
 caixote("pkcs11-bindings", ('.allowlist_function("C_GetFunctionList")', '.allowlist_function("C_GetFunctionList")\n        .allowlist_type("CK_.*")'))
 trocar("servo/components/style/global_style_data.rs", ('all(unix, not(target_arch = "wasm32"))', "unix"))
+caixote("tokio", um_unix, ('target_family = "wasm"', 'target_arch = "wasm64"'))
+caixote(
+    "rustix",
+    (
+        'all(target_arch = "loongarch64", target_env = "musl")\n    ))\n))]',
+        'target_arch = "wasm32",\n        all(target_arch = "loongarch64", target_env = "musl")\n    ))\n))]',
+    ),
+    ('target_arch = "loongarch64",\n    target_arch = "csky"\n))]\nmod consts', 'target_arch = "loongarch64",\n    target_arch = "wasm32",\n    target_arch = "csky"\n))]\nmod consts'),
+)
+shutil.copy(aqui / "rustc-com-cache.sh", raiz / "rustc-com-cache.sh")
+trocar("config/makefiles/rust.mk", ("export RUSTC_WRAPPER=$(CCACHE)", "export RUSTC_WRAPPER=$(topsrcdir)/rustc-com-cache.sh"))
