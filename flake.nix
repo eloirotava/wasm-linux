@@ -272,7 +272,11 @@
         firefox-bancada = pkgs.linkFarm "firefox-bancada" {
           node = pkgs.nodejs_26;
           inherit (escopo.vm-test) runner;
-          inherit (escopo.jsPackages.lowland) machine;
+          machine = pkgs.runCommand "machine-com-ponteiros" { } ''
+            cp -r ${escopo.jsPackages.lowland.machine} $out
+            chmod -R u+w $out
+            patch -p1 -d $out < ${./web/lowland-ponteiros.patch}
+          '';
           initramfs = escopo.vm-test.bootInitramfs;
         };
         apk = escopo.apk-tools-host;

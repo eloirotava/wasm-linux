@@ -35,9 +35,10 @@ degrau() {
   echo "=== $nome: saiu com $fim em $(($(cut -d. -f1 /proc/uptime) - antes)) s"
   return $fim
 }
-degrau versao 200 firefox --version
-degrau xpcshell 300 firefox -xpcshell -e 'print("XPCOM ok " + Services.appinfo.name + " " + 6*7)'
-degrau foto 700 firefox --profile /tmp/perfil --screenshot /tmp/foto.png --window-size 800,500 file:///tmp/pagina.html
+ls -l /bin/firefox /usr/lib/firefox/firefox
+degrau versao 60 firefox --version || exit 1
+degrau xpcshell 120 firefox -xpcshell -e 'print("XPCOM ok " + Services.appinfo.name + " " + 6*7)'
+degrau foto 400 firefox --profile /tmp/perfil --screenshot /tmp/foto.png --window-size 800,500 file:///tmp/pagina.html
 free -m
 [ -s /tmp/foto.png ] || { echo "sem foto"; exit 1; }
 echo "FOTO-INICIO"; base64 /tmp/foto.png; echo "FOTO-FIM"
