@@ -1,0 +1,50 @@
+name: kernel
+# Compila só o kernel, sem parar no primeiro erro. Para levar o porte a uma versão nova.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['pacotes/linux/**', 'kernel.config', '.github/workflows/kernel.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - name: Compilar
+        run: |
+          cat > "$RUNNER_TEMP/compilar.sh" <<'FIM'
+          set -e
+          cd "$RUNNER_TEMP"
+          phases="unpackPhase patchPhase" genericBuild
+          cd linux-7.4
+          fazer() { command make -j"$(nproc)" HOSTCC=cc "$@"; }
+          fazer mrproper > /dev/null
+          fazer defconfig
+          grep -E '^CONFIG_' "$GITHUB_WORKSPACE/kernel.config" | while read -r opcao; do
+            grep -qxF "$opcao" .config || echo "fora do .config: $opcao"
+          done
+          fazer -k vmlinux.wasm > ../saida.log 2>&1 && ls -l vmlinux.wasm || {
+            grep -nE 'error|undefined|Error [0-9]' ../saida.log | sort -t: -k2 -u | head -150
+            exit 1
+          }
+          FIM
+          sed -i "s#HOSTCC=cc#HOSTCC=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#llvmPackages_22.clang)/bin/clang#" "$RUNNER_TEMP/compilar.sh"
+          nix develop --no-write-lock-file .#kernel --command bash -c "source \$stdenv/setup; source $RUNNER_TEMP/compilar.sh"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: |
+            ${{ runner.temp }}/saida.log
+            ${{ runner.temp }}/linux-7.4/.config
+            ${{ runner.temp }}/linux-7.4/vmlinux.wasm
+          include-hidden-files: true
+          if-no-files-found: ignore

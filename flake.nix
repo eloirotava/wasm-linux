@@ -1,8 +1,8 @@
 {
   description = "Containers Linux dentro de um kernel WebAssembly";
 
-  # Commit do tombl/distro#304: o par testado do kernel com namespaces
-  # (tombl/linux#90). Kernel e biblioteca JavaScript precisam andar juntos.
+  # Commit do tombl/distro#304: ferramentas, programas e a biblioteca JavaScript.
+  # O kernel é o nosso (pacotes/linux), com a mesma interface para o JavaScript.
   inputs.lowland.url = "github:tombl/distro/f42ad67d481b795888f987cff44d62a8abf14165";
   inputs.cloudflared-rs = {
     url = "github:eloirotava/cloudflared-rs/62b6c7dfd0fab5794ed4da06b4bbebf092ba4e14";
@@ -43,6 +43,14 @@
             };
           };
           linux = prev.linux.overrideAttrs (old: {
+            # O porte do tombl/linux (f7203d5e25dd, sobre o 7.1.5) levado ao 7.4.
+            # Os cabeçalhos da libc continuam os dele: os programas não mudam.
+            version = "7.4";
+            src = pkgs.fetchurl {
+              url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.4.tar.xz";
+              sha256 = "59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6";
+            };
+            patches = [ ./pacotes/linux/wasm-7.4.patch ];
             postPatch = (old.postPatch or "") + ''
               cat ${./kernel.config} >> arch/wasm/configs/defconfig
             '';
