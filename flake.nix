@@ -51,6 +51,8 @@
               sha256 = "59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6";
             };
             patches = [ ./pacotes/linux/wasm-7.4.patch ];
+            # Mostra todos os erros de uma vez, em vez de parar no primeiro.
+            env = old.env // { MAKEFLAGS = "-k"; };
             postPatch = (old.postPatch or "") + ''
               cat ${./kernel.config} >> arch/wasm/configs/defconfig
             '';

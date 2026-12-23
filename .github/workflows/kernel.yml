@@ -20,33 +20,16 @@ jobs:
           nix_conf: accept-flake-config = true
       - name: Compilar
         run: |
-          cat > "$RUNNER_TEMP/compilar.sh" <<'FIM'
-          set -e
-          export NIX_ENFORCE_PURITY=0
-          cd "$RUNNER_TEMP"
-          phases="unpackPhase patchPhase" genericBuild
-          fazer() { command make -j"$(nproc)" HOSTCC=cc "$@"; }
-          fazer mrproper > /dev/null
-          fazer defconfig 2>&1 | tail -40
-          test -s .config
-          grep -E '^CONFIG_' "$GITHUB_WORKSPACE/kernel.config" | while read -r opcao; do
-            grep -qxF "$opcao" .config || echo "fora do .config: $opcao"
-          done
-          fazer -k vmlinux.wasm > ../saida.log 2>&1 && ls -l vmlinux.wasm || {
-            grep -nE 'error|undefined|Error [0-9]' ../saida.log | sort -t: -k2 -u | head -150
-            tail -15 ../saida.log
+          nix build -L --no-write-lock-file .#kernel > "$RUNNER_TEMP/saida.log" 2>&1 && ls -lL result/ || {
+            grep -nE 'error|undefined|fora do|FAILED|Error [0-9]' "$RUNNER_TEMP/saida.log" | sort -t: -k2 -u | sort -n | head -170
+            tail -15 "$RUNNER_TEMP/saida.log"
             exit 1
           }
-          FIM
-          sed -i "s#HOSTCC=cc#HOSTCC=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#llvmPackages_22.clang)/bin/clang#" "$RUNNER_TEMP/compilar.sh"
-          nix develop --no-write-lock-file .#kernel --command bash -c "source \$stdenv/setup; source $RUNNER_TEMP/compilar.sh"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kernel
           path: |
             ${{ runner.temp }}/saida.log
-            ${{ runner.temp }}/linux-7.4/.config
-            ${{ runner.temp }}/linux-7.4/vmlinux.wasm
-          include-hidden-files: true
+            result/vmlinux.wasm
           if-no-files-found: ignore
