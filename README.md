@@ -66,6 +66,10 @@ os 11 vão dentro dele, numa tabela. O GLib abre programas só com `posix_spawn(
 e o GTK acha componentes das telas pelo nome sem `dlsym()`. `apk del xfce4` volta
 ao IceWM. Não há gerenciador de sessão nem o painel de configurações do Xfce.
 
+No terminal, `startx` faz o mesmo que o botão e espera a sessão acabar: "Log Out"
+no menu do Xfce, ou Ctrl+C. Ele abre o `~/.xinitrc`, se existir. Para a máquina
+ligar direto na tela gráfica, ponha `startx` no `/etc/rc.local`.
+
 `apk add clang make` põe o compilador dentro da máquina: C e C++, com a musl e a
 libc++, gerando programas wasm que rodam ali mesmo. Um programa pequeno em C leva
 0,1 s para compilar no navegador. A receita é a de tombl/distro#437.
