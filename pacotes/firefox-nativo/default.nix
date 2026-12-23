@@ -66,6 +66,7 @@ in
       export MOZ_BUILD_DATE=20261223000000
       export HOST_CC=${llvm.clang}/bin/clang HOST_CXX=${llvm.clang}/bin/clang++
       export RUSTC=${rust-toolchain.rustc}/bin/rustc CARGO=${rust-toolchain.cargo}/bin/cargo
+      export WASM_MUSL_SYSROOT=${stdenv.cc.libc}
       export AR=llvm-ar RANLIB=llvm-ranlib NM=llvm-nm
       unset CONFIG_SITE
       mkdir ../obj && cd ../obj

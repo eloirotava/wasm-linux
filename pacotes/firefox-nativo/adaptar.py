@@ -32,7 +32,6 @@ for arquivo in """
     js/src/jit/ProcessExecutableMemory.cpp
     js/src/wasm/WasmSignalHandlers.cpp
     js/src/shell/OSObject.cpp
-    mfbt/TaggedAnonymousMemory.h
     mfbt/Poison.cpp
     mozglue/misc/MmapFaultHandler.cpp
     mozglue/misc/MmapFaultHandler.h
@@ -62,6 +61,40 @@ trocar(
     ),
 )
 
+trocar(
+    "mfbt/Assertions.h",
+    ("defined(MOZILLA_INTERNAL_API)) && \\\n    !defined(__wasi__)", "defined(MOZILLA_INTERNAL_API)) && \\\n    !defined(__wasm__)"),
+)
+
+# O wasm não deixa um programa ver o endereço de quem o chamou.
+trocar(
+    "mozglue/misc/StackWalk.h",
+    (
+        "#define CallerPC() __builtin_extract_return_addr(__builtin_return_address(0))",
+        "#if defined(__wasm__)\n#define CallerPC() nullptr\n#else\n"
+        "#define CallerPC() __builtin_extract_return_addr(__builtin_return_address(0))\n#endif",
+    ),
+)
+
+# Memória etiquetada é um mmap com nome: sem um, não há o outro.
+trocar(
+    "mfbt/TaggedAnonymousMemory.h",
+    ("__wasi__", "__wasm__"),
+    ("#  ifdef XP_LINUX", "#  if defined(XP_LINUX) && !defined(__wasm__)"),
+    ('#  include "mozilla/Types.h"', '#  include "mozilla/Assertions.h"\n#  include "mozilla/Types.h"'),
+)
+trocar("mfbt/TaggedAnonymousMemory.cpp", ("#ifdef XP_LINUX", "#if defined(XP_LINUX) && !defined(__wasm__)"))
+
+# Chamar o perf pede fork(); -1 leva ao erro que o código já trata.
+trocar(
+    "js/src/builtin/Profilers.cpp",
+    ("pid_t childPid = fork();", "#  if defined(__wasm__)\n  pid_t childPid = -1;\n#  else\n  pid_t childPid = fork();\n#  endif"),
+)
+trocar(
+    "js/src/shell/js.cpp",
+    ('#ifdef __wasi__\n    MOZ_CRASH("WASI doesn\'t support wasm");', '#ifdef __wasm__\n    MOZ_CRASH("sem fork não há outro processo para compilar");'),
+)
+
 # A musl só conhece a pilha das outras threads; a da principal vem do ligador.
 trocar(
     "js/src/util/NativeStack.cpp",
@@ -86,6 +119,23 @@ trocar(
         'if building_with_gnu_compatible_cc and target.kernel not in ("Darwin", "WASI"):',
         'if (\n        building_with_gnu_compatible_cc\n        and target.kernel not in ("Darwin", "WASI")\n'
         '        and target.cpu != "wasm32"\n    ):',
+    ),
+)
+# A libc++ declara símbolos visíveis, o que não combina com o pragma do gcc_hidden.h.
+trocar(
+    "build/moz.configure/toolchain.configure",
+    (
+        'if target.kernel in ("Darwin", "FreeBSD", "OpenBSD"):\n            return ("-fvisibility=hidden"',
+        'if target.cpu == "wasm32" or target.kernel in ("Darwin", "FreeBSD", "OpenBSD"):\n            return ("-fvisibility=hidden"',
+    ),
+)
+# uintptr_t é unsigned long em wasm32, e o PRIxPTR da musl é "x": só um aviso.
+trocar(
+    "build/moz.configure/warnings.configure",
+    (
+        "# Add compile-time warnings for unprotected functions and format functions",
+        'check_and_add_warning("-Wno-error=format")\n\n'
+        "# Add compile-time warnings for unprotected functions and format functions",
     ),
 )
 # Neste Linux todo programa é estático, com a libc++ dentro.
