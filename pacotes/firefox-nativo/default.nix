@@ -31,7 +31,7 @@ in
       tar -xJf $src -C fonte --strip-components=1 \
         --exclude='*/testing/web-platform' --exclude='*/js/src/tests' \
         --exclude='*/js/src/jit-test' --exclude='*/third_party/libwebrtc' \
-        --exclude='*/mobile' --exclude='*/browser/components' --exclude='*/dom/canvas/test'
+        --exclude='*/mobile/android' --exclude='*/dom/canvas/test'
       cd fonte
     '';
 
