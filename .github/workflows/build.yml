@@ -5,6 +5,9 @@ on:
     paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
+    inputs:
+      passos:
+        description: Só estes passos de tela (ex. mousepad)
 
 permissions:
   contents: read
@@ -56,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alvo: [site, namespaces, wireguard, cloudflared]
+        alvo: ${{ fromJSON(inputs.passos && '["site"]' || '["site","namespaces","wireguard","cloudflared"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: nixbuild/nix-quick-install-action@v35
@@ -99,6 +102,11 @@ jobs:
           pacotes/assinar.sh site-teste "$RUNNER_TEMP/teste.pem" \
             "$(nix build --no-link --print-out-paths --no-write-lock-file .#apk)/bin/apk"
           node servir.js site-teste 8080 & sleep 1
+          if [ -n "${{ inputs.passos }}" ]; then
+            PASSOS=$(cat "testes/${{ inputs.passos }}.passos.json") node --experimental-websocket --no-warnings \
+              testes/tela.mjs http://127.0.0.1:8080/ 200
+            exit
+          fi
           timeout 300 node testes/pagina.mjs http://127.0.0.1:8080/
           PASSOS=$(cat testes/tela.passos.json) node --experimental-websocket --no-warnings \
             testes/tela.mjs http://127.0.0.1:8080/ 120

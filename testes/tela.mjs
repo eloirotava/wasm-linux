@@ -12,14 +12,16 @@ const zz=(ms)=>new Promise(r=>setTimeout(r,ms));
 let alvo;for(let i=0;i<60&&!alvo;i++){await zz(500);try{alvo=(await(await fetch(`http://127.0.0.1:${PORTA}/json`)).json()).find(x=>x.type==="page")}catch{}}
 let excecoes=0;const ws=new WebSocket(alvo.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
 let id=0;const p=new Map();
-ws.onmessage=(m)=>{const d=JSON.parse(m.data);if(d.id)p.get(d.id)?.(d.result);else if(d.method==="Runtime.exceptionThrown")excecoes++,console.log("EXC",JSON.stringify(d.params.exceptionDetails).slice(0,900));else if(d.method==="Runtime.consoleAPICalled")console.log("CONSOLE",d.params.args.map(a=>a.value??a.description).join(" ").slice(0,6000))};
-const cmd=(method,params={})=>new Promise(r=>{p.set(++id,r);ws.send(JSON.stringify({id,method,params}))});
+ws.onmessage=(m)=>{const d=JSON.parse(m.data);if(d.id)p.get(d.id)?.(d.result);else if(d.method==="Target.attachedToTarget")escuta(d.params.sessionId);else if(d.method==="Runtime.exceptionThrown")excecoes++,console.log("EXC",JSON.stringify(d.params.exceptionDetails).slice(0,900));else if(d.method==="Runtime.consoleAPICalled")console.log("CONSOLE",d.params.args.map(a=>a.value??a.description).join(" ").slice(0,6000))};
+const cmd=(method,params={},sessionId)=>new Promise(r=>{p.set(++id,r);ws.send(JSON.stringify({id,method,params,sessionId}))});
+// Cada processo da máquina é um worker, e a pilha de quem cai só sai no console dele.
+const escuta=(sessao)=>{cmd("Runtime.enable",{},sessao);cmd("Target.setAutoAttach",{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},sessao)};
 const js=async(e)=>(await cmd("Runtime.evaluate",{expression:e,awaitPromise:true,returnByValue:true}))?.result?.value;
 const term=()=>js(`(()=>{const b=window.terminal?.buffer.active;if(!b)return"";let s="";for(let i=0;i<b.length;i++)s+=b.getLine(i).translateToString(true)+"\\n";return s.trimEnd()})()`);
 const foto=async(n)=>{const r=await cmd("Page.captureScreenshot");writeFileSync(`${T}/${n}.png`,Buffer.from(r.data,"base64"))};
 const t0=Date.now(),t=()=>((Date.now()-t0)/1000).toFixed(1)+"s";
 setTimeout(async()=>{console.log("TEMPO ESGOTADO",await js("document.getElementById('estado').textContent"),(await term()).slice(-3000));await foto("esgotado");fim(2)},Number(process.argv[3]??85)*1000);
-await cmd("Runtime.enable");await cmd("Page.enable");await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:700,deviceScaleFactor:1,mobile:false});await cmd("Page.navigate",{url:process.argv[2]});
+escuta();await cmd("Page.enable");await cmd("Emulation.setDeviceMetricsOverride",{width:1000,height:700,deviceScaleFactor:1,mobile:false});await cmd("Page.navigate",{url:process.argv[2]});
 const ate=async(e)=>{while(!await js(e))await zz(300)};
 await ate("!!window.linux && !document.getElementById('alternar').disabled");console.log("LIGADA",t());
 const mouse=(type,x,y,button="none")=>cmd("Input.dispatchMouseEvent",{type,x,y,button,clickCount:type==="mouseMoved"?0:1});
