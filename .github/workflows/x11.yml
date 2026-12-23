@@ -30,7 +30,7 @@ jobs:
       - if: always()
         run: |
           prontos=$(nix derivation show -r --no-write-lock-file .#x11 .#mousepad .#xfce4 |
-            jq -r '(.derivations // .) | .[] | select(.env.PKG_CONFIG_PATH != null) | .outputs[].path' |
+            jq -r '(.derivations // .) | .[] | select(.env.PKG_CONFIG_PATH != null or (.env.pname // "" | test("^(mousepad|xfce4|gtk-dados)$"))) | .outputs[].path' |
             sed 's#^\([^/]\)#/nix/store/\1#' | while read -r p; do [ ! -e "$p" ] || echo "$p"; done)
           rm -rf /tmp/x11
           [ -z "$prontos" ] || nix copy --no-check-sigs --to file:///tmp/x11 $prontos

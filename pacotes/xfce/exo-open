@@ -1,0 +1,6 @@
+#!/bin/sh
+# O menu chama "exo-open --launch TerminalEmulator PROGRAMA" para programas de terminal.
+[ "$1 $2" = "--launch TerminalEmulator" ] || { echo "exo-open: só abre terminal" >&2; exit 1; }
+shift 2
+[ $# -gt 0 ] || exec st
+exec st -t "$1" -e sh -c "$*"

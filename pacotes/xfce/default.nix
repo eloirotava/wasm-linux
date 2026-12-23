@@ -304,7 +304,7 @@ rec {
       rsvg-convert -w 1920 ${xfdesktop-bruto}/share/backgrounds/xfce/xfce-x.svg \
         -o $out/share/backgrounds/xfce/fundo.png
       cp ${./terminal.desktop} $out/share/applications/terminal.desktop
-      cp ${./htop.desktop} $out/share/applications/htop.desktop
+      install -Dm755 ${./exo-open} $out/bin/exo-open
       cp ${./settings.ini} $out/etc/gtk-3.0/settings.ini
       cp ${./dbus-sessao.conf} $out/share/xfce4/dbus-sessao.conf
       install -Dm644 ${./xfce4-panel.xml} $out/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

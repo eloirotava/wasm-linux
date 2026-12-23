@@ -83,12 +83,31 @@ jobs:
       - if: matrix.alvo != 'site'
         name: Teste na máquina wasm
         run: nix build -L --no-write-lock-file .#checks.x86_64-linux.${{ matrix.alvo }}
+      # Sem isto, cada página recompila o Rust inteiro.
+      - if: matrix.alvo == 'site'
+        id: caminho
+        run: echo "cloudflared=$(nix eval --raw --no-write-lock-file .#cloudflared.outPath)" >> "$GITHUB_OUTPUT"
+      - if: matrix.alvo == 'site'
+        id: cloudflared
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/cloudflared
+          key: cloudflared-${{ steps.caminho.outputs.cloudflared }}
+      - if: steps.cloudflared.outputs.cache-hit == 'true'
+        run: nix copy --all --no-check-sigs --from file:///tmp/cloudflared
       - if: matrix.alvo == 'site'
         name: Página
         run: |
           nix build -L --no-write-lock-file .#site -o resultado
           cp -rL resultado site && chmod -R u+w site
           du -sh site; ls -l site/rootfs.*
+          [ -d /tmp/cloudflared ] ||
+            nix copy --no-check-sigs --to file:///tmp/cloudflared "${{ steps.caminho.outputs.cloudflared }}"
+      - if: matrix.alvo == 'site' && steps.cloudflared.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/cloudflared
+          key: cloudflared-${{ steps.caminho.outputs.cloudflared }}
       - if: matrix.alvo == 'site'
         uses: actions/setup-node@v5
         with:
