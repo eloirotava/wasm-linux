@@ -41,6 +41,13 @@ let
       }
     );
 
+  # O ligador descarta de uma biblioteca estática o arquivo que ninguém cita, e com
+  # ele os recursos embutidos que se registram sozinhos. Esta citação os prende.
+  prender = nome: arquivo: ''
+    printf '%s\n' 'extern GResource *${nome}_get_resource (void);' \
+      '__attribute__ ((used)) static GResource *(*const recursos_embutidos) (void) = ${nome}_get_resource;' >> ${arquivo}
+  '';
+
   memoria = 512 * 1024 * 1024;
 in
 rec {
@@ -107,6 +114,7 @@ rec {
       # Sem fork() não há daemon(); o GLib ignora esta função de qualquer modo.
       sed -i 's/daemon (1, 0) == -1/FALSE/' libxfce4ui/xfce-spawn.c
       sed -i 's/\bxfce4-about\b//; s/\btests\b//' Makefile.in
+      ${prender "libxfce4ui" "libxfce4ui/xfce-dialogs.c"}
     '';
     configureFlags = [
       "--enable-x11"
@@ -160,7 +168,10 @@ rec {
     deps = [ gtk.gtk ];
     ferramentas = nativas;
     patches = [ ];
-    postPatch = "sed -i 's/^libwnck_lib = shared_library(/libwnck_lib = library(/' libwnck/meson.build";
+    postPatch = ''
+      sed -i 's/^libwnck_lib = shared_library(/libwnck_lib = library(/' libwnck/meson.build
+      ${prender "libwnck" "libwnck/xutils.c"}
+    '';
     mesonFlags = [
       "-Dintrospection=disabled"
       "-Dinstall_tools=false"
