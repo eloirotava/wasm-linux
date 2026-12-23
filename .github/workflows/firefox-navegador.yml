@@ -1,0 +1,87 @@
+name: firefox-navegador
+# O Firefox inteiro, por etapas. Guarda o sccache entre uma rodada e outra.
+on:
+  push:
+    branches: ['**']
+    paths: ['pacotes/firefox-navegador/**', '.github/workflows/firefox-navegador.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-navegador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      SCCACHE_DIR: /home/runner/sccache
+      SCCACHE_CACHE_SIZE: 4G
+      SCCACHE_IDLE_TIMEOUT: 0
+    steps:
+      - uses: actions/checkout@v6
+      - name: Abrir espaço no disco do servidor
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell
+          df -h / /mnt; free -g; nproc
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/ambiente
+          key: ff-ambiente-${{ hashFiles('flake.*', 'pacotes/x11/**', 'pacotes/gtk/**', 'pacotes/xfce/**', 'pacotes/firefox-navegador/default.nix', 'pacotes/firefox-navegador/mmap/**') }}
+          restore-keys: ff-ambiente-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: ff-sccache-${{ github.run_id }}
+          restore-keys: ff-sccache-
+      - name: Bibliotecas
+        run: |
+          [ ! -d /tmp/ambiente ] || nix copy --all --no-check-sigs --from file:///tmp/ambiente || true
+          nix build -L --no-write-lock-file .#firefox-ambiente.inputDerivation -o entradas
+      - name: Guardar as bibliotecas
+        run: |
+          rm -rf /tmp/ambiente
+          nix copy --no-check-sigs --to 'file:///tmp/ambiente?compression=zstd' \
+            $(nix-store -qR ./entradas | grep -E 'wasm32|mmap-zinho')
+          du -sh /tmp/ambiente
+      - uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: /tmp/ambiente
+          key: ff-ambiente-${{ hashFiles('flake.*', 'pacotes/x11/**', 'pacotes/gtk/**', 'pacotes/xfce/**', 'pacotes/firefox-navegador/default.nix', 'pacotes/firefox-navegador/mmap/**') }}
+      - name: Configurar
+        run: |
+          nix develop --no-write-lock-file .#firefox-ambiente --command \
+            bash pacotes/firefox-navegador/compilar.sh configurar 2>&1 | tee /tmp/configurar.log | tail -150
+          exit ${PIPESTATUS[0]}
+      - name: Compilar
+        timeout-minutes: 300
+        run: |
+          nix develop --no-write-lock-file .#firefox-ambiente --command \
+            bash pacotes/firefox-navegador/compilar.sh compilar > /tmp/compilar.log 2>&1
+          fim=$?
+          df -h /; tail -30 /tmp/compilar.log | cut -c1-400
+          exit $fim
+      - name: Resumo dos erros
+        if: always()
+        run: |
+          [ -f /tmp/compilar.log ] || exit 0
+          grep -E 'error: |error\[E|fatal error|undefined symbol|\*\*\*|panicked' /tmp/compilar.log |
+            grep -v 'Running `' | cut -c1-300 | sort | uniq -c | sort -rn | head -200
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro
+          path: /tmp/*.log
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/sccache
+          key: ff-sccache-${{ github.run_id }}

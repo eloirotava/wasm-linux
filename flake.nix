@@ -95,6 +95,9 @@
 
       firefox-nativo = escopo.callPackage ./pacotes/firefox-nativo { inherit lowland; };
       inherit (firefox-nativo) spidermonkey;
+      firefox-navegador = escopo.callPackage ./pacotes/firefox-navegador {
+        inherit lowland x11 gtk xfce firefox-nativo;
+      };
 
       nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
 
@@ -224,6 +227,7 @@
           xfce4
           ;
         kernel = escopo.linux;
+        firefox-ambiente = firefox-navegador.ambiente;
         apk = escopo.apk-tools-host;
         x11 = pkgs.linkFarm "x11" (map (p: { name = p.pname; path = p; }) x11.pacotes);
         default = site;
