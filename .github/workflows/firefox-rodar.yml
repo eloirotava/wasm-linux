@@ -8,6 +8,8 @@ on:
       - pacotes/firefox-navegador/converter.sh
       - testes/firefox.sh
       - flake.nix
+      - testes/firefox-janela.passos.json
+      - pacotes/firefox-navegador/wasm.js
       - .github/workflows/firefox-rodar.yml
   workflow_dispatch:
 
@@ -71,6 +73,7 @@ jobs:
           cd -
           export FIREFOX_PASTA=/tmp/dist/bin
           nix build -L --impure --no-write-lock-file .#firefox-disco -o /tmp/disco
+          nix build -L --impure --no-write-lock-file .#firefox-repositorio -o /tmp/repositorio
           nix build -L --impure --no-write-lock-file .#firefox-bancada -o /tmp/bancada
           ls -lL /tmp/disco /tmp/bancada
       - name: Ligar
@@ -92,7 +95,35 @@ jobs:
           path: |
             /tmp/maquina.log
             /tmp/foto.png
-      - if: always()
+      # A última página publicada, com o firefox a mais no repositório dela.
+      - name: Página com o firefox
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ -d /tmp/kernel ] || true
-          free -g; df -h /
+          run=$(gh run list --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" -n site -D site
+          apk=$(nix build --no-link --print-out-paths --no-write-lock-file .#apk)/bin/apk
+          chmod -R u+w site
+          cp --no-preserve=mode /tmp/repositorio/wasm32/firefox-*.apk site/apk/wasm32/
+          rm site/apk/wasm32/Packages.adb
+          "$apk" --allow-untrusted mkndx --compression deflate:9 --description wasm-linux \
+            --pkgname-spec '${name}-${version}.${hash:16}.apk' \
+            --output site/apk/wasm32/Packages.adb site/apk/wasm32/*.apk
+          pacotes/assinar.sh site "$RUNNER_TEMP/teste.pem" "$apk"
+          ls -l site/apk/wasm32; free -g
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Janela no Xfce
+        timeout-minutes: 10
+        run: |
+          npm install --no-audit --no-fund
+          node servir.js site 8080 & sleep 1
+          PASSOS=$(cat testes/firefox-janela.passos.json) node --experimental-websocket --no-warnings \
+            testes/tela.mjs http://127.0.0.1:8080/ 400
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: fotos
+          if-no-files-found: ignore

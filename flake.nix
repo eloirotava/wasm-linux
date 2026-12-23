@@ -183,6 +183,7 @@
       firefox-pronto = pkgs.stdenvNoCC.mkDerivation {
         pname = "firefox";
         version = "153.9.0";
+        passthru.apk.depends = [ "gtk-dados" ];
         src = builtins.path {
           name = "firefox-pasta";
           path = builtins.getEnv "FIREFOX_PASTA";
@@ -195,6 +196,11 @@
             $out/usr/lib/firefox/chrome/toolkit/content/global/buildconfig.html
           cat ${./pacotes/firefox-navegador/wasm.js} >> $out/usr/lib/firefox/browser/defaults/preferences/firefox.js
           ln -s ../usr/lib/firefox/firefox $out/bin/firefox
+          install -Dm644 ${./pacotes/firefox-navegador/firefox.desktop} $out/share/applications/firefox.desktop
+          for n in 16 32 48 64 128; do
+            install -Dm644 $out/usr/lib/firefox/browser/chrome/icons/default/default$n.png \
+              $out/share/icons/hicolor/''${n}x$n/apps/firefox.png
+          done
         '';
       };
 
@@ -251,6 +257,7 @@
           packages = [
             escopo.busybox
             x11.dados
+            gtk-dados
             firefox-pronto
           ];
           files = {
@@ -269,6 +276,10 @@
           };
           format = "ext4";
           size = "1G";
+        };
+        firefox-repositorio = apk.mkRepository {
+          name = "firefox";
+          packages = { inherit gtk-dados firefox-pronto; };
         };
         firefox-bancada = pkgs.linkFarm "firefox-bancada" {
           node = pkgs.nodejs_26;

@@ -3,7 +3,7 @@ name: firefox-navegador
 on:
   push:
     branches: ['**']
-    paths: ['pacotes/firefox-navegador/**', '!pacotes/firefox-navegador/rodada', '!pacotes/firefox-navegador/converter.sh', '!pacotes/firefox-navegador/wasm.js', '.github/workflows/firefox-navegador.yml']
+    paths: ['pacotes/firefox-navegador/**', '!pacotes/firefox-navegador/rodada', '!pacotes/firefox-navegador/converter.sh', '!pacotes/firefox-navegador/wasm.js', '!pacotes/firefox-navegador/firefox.desktop', '.github/workflows/firefox-navegador.yml']
   workflow_dispatch:
 
 permissions:
