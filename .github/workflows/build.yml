@@ -68,6 +68,15 @@ jobs:
           key: ${{ needs.kernel.outputs.chave }}
           fail-on-cache-miss: true
       - run: nix copy --all --no-check-sigs --from file:///tmp/kernel
+      # GTK e X11 já compilados pelo x11.yml.
+      - if: matrix.alvo == 'site'
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/x11
+          key: x11-${{ github.run_id }}
+          restore-keys: x11-
+      - if: matrix.alvo == 'site'
+        run: "[ ! -d /tmp/x11 ] || nix copy --all --no-check-sigs --from file:///tmp/x11"
       - if: matrix.alvo != 'site'
         name: Teste na máquina wasm
         run: nix build -L --no-write-lock-file .#checks.x86_64-linux.${{ matrix.alvo }}

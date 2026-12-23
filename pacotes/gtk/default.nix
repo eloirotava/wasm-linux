@@ -340,10 +340,11 @@ rec {
     nativeBuildInputs = [
       pkgs.binaryen
       pkgs.glib.dev
+      pkgs.nodejs
     ];
     installPhase = ''
       mkdir -p $out/bin $out/share/glib-2.0/schemas
-      wasm-opt -all -g --fpcast-emu --pass-arg=max-func-params@24 \
+      wasm-opt -all --disable-custom-descriptors --disable-gc -g --fpcast-emu --pass-arg=max-func-params@24 \
         ${mousepad-bruto}/bin/mousepad -o $out/bin/mousepad
       chmod 755 $out/bin/mousepad
       cp -r ${mousepad-bruto}/share/{icons,applications} $out/share/
@@ -352,6 +353,7 @@ rec {
         $out/share/glib-2.0/schemas/
       glib-compile-schemas $out/share/glib-2.0/schemas
       ls -l ${mousepad-bruto}/bin $out/bin
+      node -e 'new WebAssembly.Module(require("fs").readFileSync(process.argv[1]))' $out/bin/mousepad
     '';
   };
 }
