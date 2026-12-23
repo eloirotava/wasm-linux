@@ -66,6 +66,10 @@ os 11 vão dentro dele, numa tabela. O GLib abre programas só com `posix_spawn(
 e o GTK acha componentes das telas pelo nome sem `dlsym()`. `apk del xfce4` volta
 ao IceWM. Não há gerenciador de sessão nem o painel de configurações do Xfce.
 
+`apk add clang make` põe o compilador dentro da máquina: C e C++, com a musl e a
+libc++, gerando programas wasm que rodam ali mesmo. Um programa pequeno em C leva
+0,1 s para compilar no navegador. A receita é a de tombl/distro#437.
+
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
 `RELAY_UDP` (`ip:porta` ou `*:porta`, separados por vírgula; o padrão é
