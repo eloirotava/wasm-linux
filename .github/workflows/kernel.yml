@@ -24,7 +24,6 @@ jobs:
           set -e
           cd "$RUNNER_TEMP"
           phases="unpackPhase patchPhase" genericBuild
-          cd linux-7.4
           fazer() { command make -j"$(nproc)" HOSTCC=cc "$@"; }
           fazer mrproper > /dev/null
           fazer defconfig
