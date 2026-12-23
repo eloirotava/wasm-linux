@@ -193,6 +193,7 @@
           cp -r . $out/usr/lib/firefox
           sed -i -E 's#/nix/store/[0-9a-z]{32}-##g' \
             $out/usr/lib/firefox/chrome/toolkit/content/global/buildconfig.html
+          cat ${./pacotes/firefox-navegador/wasm.js} >> $out/usr/lib/firefox/browser/defaults/preferences/firefox.js
           ln -s ../usr/lib/firefox/firefox $out/bin/firefox
         '';
       };

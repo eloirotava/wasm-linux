@@ -272,7 +272,7 @@ trocar(
 )
 trocar(
     "browser/components/shell/HeadlessShell.sys.mjs",
-    ('browser.setAttribute("remote", "true");', 'browser.setAttribute("remote", String(Services.appinfo.browserTabsRemoteAutostart));'),
+    ('browser.setAttribute("remote", "true");', 'if (Services.appinfo.browserTabsRemoteAutostart) {\n      browser.setAttribute("remote", "true");\n    }'),
 )
 
 # Sem memfd sobra o shm_open(), que precisa da pasta /dev/shm. O tamanho vai com
@@ -283,4 +283,21 @@ trocar(
     ("    // Generic Unix: shm_open + shm_unlink\n", "    // Generic Unix: shm_open + shm_unlink\n#if defined(__wasm__)\n    mkdir(\"/dev/shm\", 01777);\n#endif\n"),
     ("#if defined(HAVE_POSIX_FALLOCATE)", "#if defined(__wasm__)\n  if (HANDLE_EINTR(pwrite(fd.get(), \"\", 1, static_cast<off_t>(aSize) - 1)) == 1) {\n    fallocateError = mozilla::Some(0);\n  }\n#elif defined(HAVE_POSIX_FALLOCATE)"),
     ("void* Platform::FindFreeAddressSpace(size_t aSize) {\n", "void* Platform::FindFreeAddressSpace(size_t aSize) {\n#if defined(__wasm__)\n  // Reservar endereços aqui seria alocar e zerar 1 GB só para uma sugestão.\n  return nullptr;\n#endif\n"),
+)
+
+# Navegar nunca muda de processo: o outro não teria como nascer.
+trocar(
+    "netwerk/ipc/DocumentLoadListener.cpp",
+    (
+        "  MOZ_DIAGNOSTIC_ASSERT(aWillSwitchToRemote);\n",
+        "  MOZ_DIAGNOSTIC_ASSERT(aWillSwitchToRemote);\n\n#if defined(__wasm__)\n"
+        "  *aWillSwitchToRemote = false;\n  return false;\n#endif\n",
+    ),
+)
+trocar(
+    "browser/components/tabbrowser/content/tabbrowser.js",
+    (
+        "remoteType = E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE;",
+        "remoteType = gMultiProcessBrowser\n            ? E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE\n            : E10SUtils.NOT_REMOTE;",
+    ),
 )
