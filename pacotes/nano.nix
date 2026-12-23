@@ -28,8 +28,9 @@ stdenv.mkDerivation {
   # As cores: sem isto o nano abre tudo em preto e branco.
   postInstall = ''
     mkdir -p $out/etc
-    dados=$(cd $out && find . -type d -name nano -path '*share*' | head -1 | cut -c2-)
-    test -f "$out$dados/c.nanorc"
+    dados=$(cd $out && find . -name c.nanorc | head -1 | cut -c2-)
+    dados=''${dados%/c.nanorc}
+    test -n "$dados"
     echo "include $dados/*.nanorc" > $out/etc/nanorc
   '';
 
