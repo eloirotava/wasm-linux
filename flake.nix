@@ -52,7 +52,11 @@
             };
             patches = [ ./pacotes/linux/wasm-7.4.patch ];
             # Mostra todos os erros de uma vez, em vez de parar no primeiro.
-            env = old.env // { MAKEFLAGS = "-k"; };
+            # O 7.4 ligaria as ferramentas auxiliares com lld, que aqui só faz wasm.
+            env = old.env // {
+              MAKEFLAGS = "-k";
+              HOSTLDFLAGS = "-fuse-ld=ld";
+            };
             postPatch = (old.postPatch or "") + ''
               cat ${./kernel.config} >> arch/wasm/configs/defconfig
             '';
