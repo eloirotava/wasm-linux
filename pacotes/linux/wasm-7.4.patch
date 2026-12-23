@@ -3840,7 +3840,7 @@ index 0000000000000000000000000000000000000000..aacd36e83bde4ec73951acca3802e7ac
 \ No newline at end of file
 diff --git a/arch/wasm/kernel/irq.c b/arch/wasm/kernel/irq.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..3d876e77d3133ed94184d4b2451c15b39fbfa7ea
+index 0000000000000000000000000000000000000000..8d9caa0c52f063f6e11400d9ff47857f6bab1341
 --- /dev/null
 +++ b/arch/wasm/kernel/irq.c
 @@ -0,0 +1,317 @@
@@ -4132,7 +4132,7 @@ index 0000000000000000000000000000000000000000..3d876e77d3133ed94184d4b2451c15b3
 +{
 +	struct irq_domain *root_domain;
 +
-+	root_domain = irq_domain_add_linear(NULL, NR_IRQS, &wasm_irq_ops, NULL);
++	root_domain = irq_domain_create_linear(NULL, NR_IRQS, &wasm_irq_ops, NULL);
 +	if (!root_domain)
 +		panic("root irq domain not available\n");
 +
