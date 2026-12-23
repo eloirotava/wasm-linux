@@ -344,7 +344,12 @@ rec {
     ];
     installPhase = ''
       mkdir -p $out/bin $out/share/glib-2.0/schemas
-      wasm-opt -all --disable-custom-descriptors --disable-gc -g --fpcast-emu --pass-arg=max-func-params@24 \
+      # Só recursos que os navegadores já têm.
+      recursos=
+      for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd multivalue \
+        nontrapping-float-to-int reference-types exception-handling extended-const \
+        call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
+      wasm-opt --mvp-features $recursos -g --fpcast-emu --pass-arg=max-func-params@24 \
         ${mousepad-bruto}/bin/mousepad -o $out/bin/mousepad
       chmod 755 $out/bin/mousepad
       cp -r ${mousepad-bruto}/share/{icons,applications} $out/share/
