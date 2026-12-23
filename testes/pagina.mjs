@@ -92,11 +92,15 @@ await cdp("Page.navigate", { url });
 await espera("primeira partida, criando o disco", pronta, 120);
 await comando("df mostra o disco", "df -h /", /9\d\d\.\dM|1\.0G|\d+%\s+\/\s/);
 await comando("grava com sync", "echo guardado > /root/a; sync", /root@/);
+await comando("cria o rc.local",
+  "printf '#!/bin/sh\\necho partiu $(uname -r); date > /root/partida\\n' > /etc/rc.local; chmod +x /etc/rc.local", /root@/);
 await comando("grava sem sync", "echo solto > /root/b; sleep 3", /root@/);
 
 await recarrega();
 await espera("segunda partida", pronta);
 await comando("arquivos sobreviveram", "cat /root/a /root/b", /guardado\nsolto/);
+
+await comando("o rc.local rodou sozinho", "sleep 1; ls /root/partida; cat /var/log/rc.local", /partiu 7\./);
 
 // O repositório da página: instala o nano, escreve, salva e sai.
 await comando("apk add nano", "apk update && apk add nano && nano --version", /GNU nano, version \d/);
@@ -108,7 +112,7 @@ console.log(await tela());
 await digita("\x18"); // ^X
 await espera("nano pergunta se salva", async () => /Save modified buffer/.test(await tela()));
 await digita("y");
-await espera("nano confirma o nome", async () => /File Name to Write/.test(await tela()));
+await espera("nano confirma o nome", async () => /Write to File/.test(await tela()));
 await digita("\r");
 await espera("nano sai", async () => !/\^X/.test(await tela()));
 await comando("o nano salvou", "clear; cat /root/nota.txt", /feito no nano/);

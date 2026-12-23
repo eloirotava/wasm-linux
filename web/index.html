@@ -104,6 +104,9 @@
       let desligando = false;
       await linux.run(["hostname", "wasm-linux"]);
       if (saida === relay) await ligarPacotes(linux).catch((e) => console.warn("pacotes:", e));
+      // Como o rc.local de sempre: roda em segundo plano, a cada partida.
+      await linux.run(["sh", "-c",
+        "[ ! -x /etc/rc.local ] || { mkdir -p /var/log; setsid /etc/rc.local >/var/log/rc.local 2>&1 </dev/null & }"]);
       if (disco) {
         // Fechar a aba é como puxar a tomada: manda gravar logo.
         await linux.run(["sh", "-c",
