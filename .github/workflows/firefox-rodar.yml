@@ -1,0 +1,97 @@
+name: firefox-rodar
+# Converte o firefox de uma rodada do firefox-navegador e liga ele na máquina.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - pacotes/firefox-navegador/rodada
+      - pacotes/firefox-navegador/converter.sh
+      - testes/firefox.sh
+      - .github/workflows/firefox-rodar.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  rodar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          df -h / /mnt; free -g
+          sudo swapoff -a; sudo fallocate -l 40G /mnt/troca || sudo fallocate -l 40G /troca
+          t=/mnt/troca; [ -f $t ] || t=/troca
+          sudo chmod 600 $t; sudo mkswap $t; sudo swapon $t; free -g
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-nada
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/dados
+          key: ff-dados-x11-1
+      - run: "[ ! -d /tmp/dados ] || nix copy --all --no-check-sigs --from file:///tmp/dados"
+      - id: convertido
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/convertido
+          key: ff-convertido-${{ hashFiles('pacotes/firefox-navegador/rodada', 'pacotes/firefox-navegador/converter.sh') }}
+      - name: Baixar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/dist
+          gh run download "$(cat pacotes/firefox-navegador/rodada)" -n dist-bin -D /tmp/dist
+          tar -I zstd -xf /tmp/dist/dist-bin.tar.zst -C /tmp/dist && rm /tmp/dist/*.zst
+      - name: Converter
+        if: steps.convertido.outputs.cache-hit != 'true'
+        run: |
+          nix build --no-write-lock-file --inputs-from . nixpkgs#binaryen -o /tmp/binaryen
+          PATH=/tmp/binaryen/bin:$PATH bash pacotes/firefox-navegador/converter.sh /tmp/dist/bin /tmp/convertido
+          zstd -T0 -10 --rm /tmp/convertido/firefox.wasm
+      - if: steps.convertido.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/convertido
+          key: ff-convertido-${{ hashFiles('pacotes/firefox-navegador/rodada', 'pacotes/firefox-navegador/converter.sh') }}
+      - name: Montar o disco
+        run: |
+          cd /tmp/dist/bin
+          rm -f firefox firefox-bin glxtest vaapitest vulkantest nsinstall pingsender libxul.so-gdb.py .lldbinit
+          zstd -dq /tmp/convertido/firefox.wasm.zst -o firefox && chmod 755 firefox
+          cd -
+          export FIREFOX_PASTA=/tmp/dist/bin
+          nix build -L --impure --no-write-lock-file .#firefox-disco -o /tmp/disco
+          nix build -L --impure --no-write-lock-file .#firefox-bancada -o /tmp/bancada
+          ls -lL /tmp/disco /tmp/bancada
+      - name: Ligar
+        timeout-minutes: 30
+        run: |
+          cp -L /tmp/disco /tmp/disco.img; chmod u+w /tmp/disco.img
+          cat > /tmp/ligar.sh <<'S'
+          /tmp/bancada/node/bin/node --max-old-space-size=8192 /tmp/bancada/runner/run-test.ts --cpus 4 --timeout 1500 \
+            /tmp/bancada/machine/dist/machine/index.js /tmp/bancada/initramfs /tmp/disco.img
+          S
+          bash /tmp/ligar.sh > /tmp/maquina.log 2>&1 || fim=$?
+          sed -n '/FOTO-INICIO/,/FOTO-FIM/p' /tmp/maquina.log | grep -v FOTO | tr -d '\r' | base64 -di > /tmp/foto.png || true
+          sed '/FOTO-INICIO/,/FOTO-FIM/d' /tmp/maquina.log | cut -c1-400 | tail -300
+          exit ${fim:-0}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maquina
+          path: |
+            /tmp/maquina.log
+            /tmp/foto.png
+      - if: always()
+        run: |
+          [ -d /tmp/kernel ] || true
+          free -g; df -h /

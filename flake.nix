@@ -180,6 +180,20 @@
       };
 
       firefox = pkgs.callPackage ./pacotes/firefox.nix { };
+      firefox-pronto = pkgs.stdenvNoCC.mkDerivation {
+        pname = "firefox";
+        version = "153.9.0";
+        src = builtins.path {
+          name = "firefox-pasta";
+          path = builtins.getEnv "FIREFOX_PASTA";
+        };
+        dontFixup = true;
+        installPhase = ''
+          mkdir -p $out/usr/lib $out/bin
+          cp -r . $out/usr/lib/firefox
+          ln -s ../usr/lib/firefox/firefox $out/bin/firefox
+        '';
+      };
 
       site = pkgs.runCommand "caixas-site" { } ''
         mkdir -p $out/lowland $out/xterm
@@ -228,6 +242,23 @@
           ;
         kernel = escopo.linux;
         firefox-ambiente = firefox-navegador.ambiente;
+        # O Firefox já convertido vem de fora do Nix, em FIREFOX_PASTA (--impure).
+        firefox-disco = escopo.vm-test.testDisk {
+          name = "firefox";
+          init = ./testes/firefox.sh;
+          contents = [
+            escopo.busybox
+            x11.dados
+            firefox-pronto
+          ];
+          format = "ext4";
+        };
+        firefox-bancada = pkgs.linkFarm "firefox-bancada" {
+          node = pkgs.nodejs_26;
+          inherit (escopo.vm-test) runner;
+          inherit (escopo.jsPackages.lowland) machine;
+          initramfs = escopo.vm-test.bootInitramfs;
+        };
         apk = escopo.apk-tools-host;
         x11 = pkgs.linkFarm "x11" (map (p: { name = p.pname; path = p; }) x11.pacotes);
         default = site;
