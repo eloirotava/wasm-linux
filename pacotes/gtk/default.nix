@@ -327,7 +327,6 @@ rec {
     mesonFlags = [
       "-Dgtksourceview4=enabled"
       "-Dkeyfile-settings=true"
-      "-Dtest-plugin=false"
     ];
     maxMemory = 512 * 1024 * 1024;
   };
