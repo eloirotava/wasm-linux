@@ -53,6 +53,13 @@ O teclado é o brasileiro (ABNT2). Como wasm não tem `fork()`, o servidor, o
 IceWM e o st abrem programas com `posix_spawn()`. O tamanho da tela é o da janela
 do navegador na hora de ligar.
 
+`apk add mousepad` instala o editor de texto do Xfce, com o GTK 3 inteiro num
+programa só (`pacotes/gtk/`). O GTK chama funções por ponteiros de outro tipo, o
+que em wasm derruba o programa; o `wasm-opt --fpcast-emu` do Binaryen reescreve
+essas chamadas, e `web/lowland-ponteiros.patch` ensina a página a chamar programas
+convertidos. Com isso a libffi cabe em 80 linhas de C (`pacotes/gtk/ffi/`). Ficam
+de fora impressão, acessibilidade, D-Bus e traduções.
+
 O `servir.js` também é o relay de rede: cada conexão TCP da máquina vira um
 WebSocket, e o DNS passa por HTTP. UDP só sai para os destinos da variável
 `RELAY_UDP` (`ip:porta` ou `*:porta`, separados por vírgula; o padrão é
