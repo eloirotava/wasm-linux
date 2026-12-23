@@ -1,0 +1,74 @@
+--- a/glib/gspawn-posix.c	2026-12-23 06:43:19.268184365 -0300
++++ b/glib/gspawn-posix.c	2026-12-23 06:43:19.278184365 -0300
+@@ -1013,7 +1013,8 @@
+                 gint        stderr_fd,
+                 const gint *source_fds,
+                 const gint *target_fds,
+-                gsize       n_fds)
++                gsize       n_fds,
++                const gchar *working_directory)
+ {
+   pid_t pid;
+   gint *duped_source_fds = NULL;
+@@ -1204,6 +1205,13 @@
+         goto out_close_fds;
+     }
+ 
++  if (working_directory != NULL)
++    {
++      r = posix_spawn_file_actions_addchdir_np (&file_actions, working_directory);
++      if (r != 0)
++        goto out_close_fds;
++    }
++
+   argv_pass = file_and_argv_zero ? argv + 1 : argv;
+   if (envp == NULL)
+     envp = (const gchar * const *) environ;
+@@ -1332,30 +1340,41 @@
+   child_close_fds[n_child_close_fds++] = -1;
+ 
+ #ifdef POSIX_SPAWN_AVAILABLE
+-  if (!intermediate_child && working_directory == NULL && !close_descriptors &&
+-      !search_path_from_envp && child_setup == NULL)
++  /* Em wasm não há fork(): tudo passa por posix_spawn(). child_setup fica sem
++   * efeito, e os descritores do GLib já se fecham sozinhos no exec. */
++  if (TRUE)
+     {
++      GPid novo = -1;
++
+       g_trace_mark (G_TRACE_CURRENT_TIME, 0,
+                     "GLib", "posix_spawn",
+                     "%s", argv[0]);
+ 
+       status = do_posix_spawn (argv,
+                                envp,
+-                               search_path,
++                               search_path || search_path_from_envp,
+                                stdout_to_null,
+                                stderr_to_null,
+                                child_inherits_stdin,
+                                file_and_argv_zero,
+-                               child_pid,
++                               &novo,
+                                child_close_fds,
+                                stdin_fd,
+                                stdout_fd,
+                                stderr_fd,
+                                source_fds,
+                                target_fds,
+-                               n_fds);
++                               n_fds,
++                               working_directory);
+       if (status == 0)
+-        goto success;
++        {
++          if (child_pid != NULL)
++            *child_pid = novo;
++          /* Ninguém vai esperar por este filho: o laço principal recolhe. */
++          if (intermediate_child)
++            g_child_watch_add (novo, (GChildWatchFunc) (void (*) (void)) g_spawn_close_pid, NULL);
++          goto success;
++        }
+ 
+       if (status != ENOEXEC)
+         {

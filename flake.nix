@@ -95,10 +95,12 @@
         packages = {
           inherit
             cloudflared
+            gtk-dados
             htop
             mousepad
             nano
             wg
+            xfce4
             ;
         };
       };
@@ -108,7 +110,12 @@
         inherit (escopo) stdenv zlib;
         inherit x11;
       };
-      inherit (gtk) mousepad;
+      xfce = pkgs.callPackage ./pacotes/xfce {
+        inherit (escopo) stdenv;
+        inherit x11 gtk;
+      };
+      inherit (gtk) mousepad gtk-dados;
+      inherit (xfce) xfce4;
       cloudflared = pkgs.callPackage ./pacotes/cloudflared.nix {
         inherit (escopo) rustPlatform;
         src = cloudflared-rs;
@@ -198,6 +205,7 @@
           rootfs
           site
           wg
+          xfce4
           ;
         kernel = escopo.linux;
         apk = escopo.apk-tools-host;

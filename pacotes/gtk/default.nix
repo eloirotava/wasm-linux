@@ -54,6 +54,8 @@ let
   nativas = [ pkgs.glib.dev ];
 in
 rec {
+  inherit meson nativas;
+
   ffi = stdenv.mkDerivation {
     pname = "ffi-fpcast";
     version = "3.4";
@@ -87,7 +89,7 @@ rec {
       pcre2
       ffi
     ];
-    patches = [ ];
+    patches = [ ./glib-spawn.patch ];
     postPatch = ''
       patchShebangs --build .
       # Só serve a outras linguagens, e pede uma libffi completa.
@@ -339,35 +341,82 @@ rec {
 
   # GTK e GLib chamam funções por ponteiros de outro tipo, o que em wasm derruba
   # o programa. Aqui toda chamada por ponteiro passa a ter um tipo só.
-  mousepad = stdenv.mkDerivation {
-    pname = "mousepad";
+  converter =
+    {
+      nome,
+      version,
+      programas,
+      dados,
+      ferramentas ? [ ],
+      depends ? [ ],
+      revisao ? "0",
+    }:
+    stdenv.mkDerivation {
+      pname = nome;
+      inherit version;
+      dontUnpack = true;
+      nativeBuildInputs = [
+        pkgs.binaryen
+        pkgs.nodejs
+        pkgs.perl
+      ]
+      ++ ferramentas;
+      passthru.apk = {
+        inherit depends;
+        version = "${version}-r${revisao}";
+      };
+      installPhase = ''
+        mkdir -p $out/bin
+        # Só recursos que os navegadores já têm.
+        recursos=
+        for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd multivalue \
+          nontrapping-float-to-int reference-types exception-handling extended-const \
+          call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
+        for p in ${lib.concatStringsSep " " programas}; do
+          wasm-opt --mvp-features $recursos -g --fpcast-emu --pass-arg=max-func-params@24 \
+            $p -o $out/bin/$(basename $p)
+        done
+        ${dados}
+        # O caminho da compilação vira barras: "/nix/store/x-gtk/share" passa a ser
+        # "//////share", do mesmo tamanho e válido na máquina.
+        grep -rlaE '/nix/store/[0-9a-z]{32}-' $out | while read -r a; do
+          LC_ALL=C perl -0777 -i -pe 's{/nix/store/[0-9a-z]{32}-[-+._?=0-9A-Za-z]+}{"/" x length($&)}ge' "$a"
+        done
+        chmod 755 $out/bin/*
+        ls -l $out/bin
+        for p in $out/bin/*; do
+          [ "$(head -c 4 $p | tail -c 3)" != asm ] ||
+            node -e 'new WebAssembly.Module(require("fs").readFileSync(process.argv[1]))' $p
+        done
+      '';
+    };
+
+  mousepad = converter {
+    nome = "mousepad";
     inherit (mousepad-bruto) version;
-    dontUnpack = true;
-    nativeBuildInputs = [
-      pkgs.binaryen
-      pkgs.glib.dev
-      pkgs.nodejs
-    ];
-    installPhase = ''
-      mkdir -p $out/bin $out/share/glib-2.0/schemas
-      # Só recursos que os navegadores já têm.
-      recursos=
-      for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd multivalue \
-        nontrapping-float-to-int reference-types exception-handling extended-const \
-        call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
-      wasm-opt --mvp-features $recursos -g --fpcast-emu --pass-arg=max-func-params@24 \
-        ${mousepad-bruto}/bin/mousepad -o $out/bin/mousepad
-      # Pastas de módulos da compilação, que aqui não existem: mesmo tamanho, sem o caminho.
-      LC_ALL=C sed -i 's#/nix/store/[0-9a-z]\{32\}-#////////////////////////////////////////////#g' $out/bin/mousepad
-      chmod 755 $out/bin/mousepad
+    revisao = "1";
+    programas = [ "${mousepad-bruto}/bin/mousepad" ];
+    depends = [ "gtk-dados" ];
+    dados = ''
+      mkdir -p $out/share
       cp -r --no-preserve=mode ${mousepad-bruto}/share/{icons,applications} $out/share/
-      cp --no-preserve=mode ${pkgs.hicolor-icon-theme}/share/icons/hicolor/index.theme $out/share/icons/hicolor/
       cp -r ${gtksourceview}/share/gtksourceview-4 $out/share/
+    '';
+  };
+
+  # O que mais de um programa usa: índice de ícones e configurações.
+  gtk-dados = stdenv.mkDerivation {
+    pname = "gtk-dados";
+    inherit (gtk) version;
+    dontUnpack = true;
+    nativeBuildInputs = [ pkgs.glib.dev ];
+    passthru.apk.replaces = [ "mousepad" ];
+    installPhase = ''
+      mkdir -p $out/share/glib-2.0/schemas $out/share/icons/hicolor
+      cp --no-preserve=mode ${pkgs.hicolor-icon-theme}/share/icons/hicolor/index.theme $out/share/icons/hicolor/
       cp ${gtk}/share/glib-2.0/schemas/*.xml ${mousepad-bruto}/share/glib-2.0/schemas/*.xml \
         $out/share/glib-2.0/schemas/
       glib-compile-schemas $out/share/glib-2.0/schemas
-      ls -l ${mousepad-bruto}/bin $out/bin
-      node -e 'new WebAssembly.Module(require("fs").readFileSync(process.argv[1]))' $out/bin/mousepad
     '';
   };
 }

@@ -5,5 +5,7 @@ until [ -S /tmp/.X11-unix/X0 ]; do
   n=$((n + 1)); [ $n -lt 100 ] || { echo "o servidor X não subiu"; exit 1; }
   sleep 0.2
 done
+# Com `apk add xfce4`, a área de trabalho passa a ser o Xfce.
+[ ! -x /bin/sessao-xfce ] || exec sessao-xfce
 icewmbg &
 exec icewm

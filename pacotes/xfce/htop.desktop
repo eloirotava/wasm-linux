@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=htop
+Exec=st -t htop -e htop
+Icon=utilities-system-monitor
+Categories=System;Monitor;
