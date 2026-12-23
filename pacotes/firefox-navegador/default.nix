@@ -72,7 +72,7 @@ let
     ac_add_options --disable-synth-speechd
     ac_add_options --disable-necko-wifi
     ac_add_options --disable-parental-controls
-    ac_add_options --disable-pulseaudio
+    ac_add_options --disable-audio-backends
     ac_add_options --without-wasm-sandboxed-libraries
     ac_add_options --with-libclang-path=${llvm.libclang.lib}/lib
     ac_add_options --with-ccache=${pkgs.sccache}/bin/sccache

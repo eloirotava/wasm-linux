@@ -33,6 +33,11 @@ trocar(
     "build/moz.configure/toolchain.configure",
     ('    if target.kernel == "Darwin":\n        soname = []\n', '    if target.kernel == "Darwin" or target.cpu == "wasm32":\n        soname = []\n'),
 )
+# Web MIDI pede a ALSA, e esta máquina não tem som.
+trocar(
+    "toolkit/moz.configure",
+    ("def midir_linux_support(target):\n", 'def midir_linux_support(target):\n    if target.cpu == "wasm32":\n        return False\n'),
+)
 # O bindgen usa a libclang direto e leria os cabeçalhos como se fosse x86.
 trocar(
     "build/moz.configure/bindgen.configure",
