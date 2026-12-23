@@ -129,7 +129,6 @@
           escopo.ca-certificates
           htop
           wg
-          cloudflared
         ];
         files = {
           "/etc/profile" = ./web/profile;

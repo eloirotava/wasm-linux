@@ -41,9 +41,9 @@ uma cópia. Uma segunda aba, ou `?temporario`, usa um disco descartável. O
 kernel vem sempre da página; os programas instalados ficam no disco e se
 atualizam com `apk upgrade`.
 
-`pacotes/` tem os programas portados aqui, já instalados na imagem: o htop,
-o `wg` e o [cloudflared-rs](https://github.com/eloirotava/cloudflared-rs). O
-WireGuard está ligado no kernel.
+`pacotes/` tem os programas portados aqui. O htop e o `wg` já vêm na imagem; o
+[cloudflared-rs](https://github.com/eloirotava/cloudflared-rs) se instala com
+`apk add cloudflared-rs`. O WireGuard está ligado no kernel.
 
 O botão "Área de trabalho" liga um IceWM. Na primeira vez a página instala no
 disco o pacote gráfico (12 MB). Não há placa de vídeo no kernel: o Xvfb leva um
