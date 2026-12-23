@@ -261,7 +261,7 @@ rec {
       sed -i "s/^  atkbridge_dep  = dependency.*/  atkbridge_dep  = []/; /atk_pkgs += \['atk-bridge-2.0'\]/d" meson.build
       sed -i '/atk-bridge.h/d; /atk_bridge_adaptor_init/d' gtk/a11y/gtkaccessibility.c
       # Só restariam módulos carregados com dlopen(): impressoras.
-      sed -i "/^subdir('modules')/d" meson.build
+      sed -i "s/^subdir('modules')/print_backends = []/" meson.build
       # Sem OpenGL no servidor X.
       sed -i 's/  if (!epoxy_has_glx (dpy))/  if (TRUE)/' gdk/x11/gdkglcontext-x11.c
     '';
