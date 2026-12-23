@@ -84,6 +84,21 @@
         src = wireguard-tools;
       };
 
+      nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
+
+      # O que a máquina instala com `apk add`, além do repositório da Lowland.
+      repositorio = escopo.apk.mkRepository {
+        name = "wasm-linux";
+        packages = {
+          inherit
+            cloudflared
+            htop
+            nano
+            wg
+            ;
+        };
+      };
+
       x11 = pkgs.callPackage ./pacotes/x11 { inherit (escopo) stdenv zlib openssl; };
       cloudflared = pkgs.callPackage ./pacotes/cloudflared.nix {
         inherit (escopo) rustPlatform;
@@ -151,6 +166,8 @@
         cp ${./web/rede.js} $out/rede.js
         cp ${./web/disco.js} $out/disco.js
         cp ${./web/disco-worker.js} $out/disco-worker.js
+        cp ${./web/pacotes.js} $out/pacotes.js
+        cp -r ${repositorio} $out/apk
         cp ${rootfs} $out/rootfs.erofs
         gzip -9 -n < ${disco} > $out/rootfs.ext4.gz
         cp ${./web/tela.js} $out/tela.js
@@ -165,11 +182,14 @@
           cloudflared
           firefox
           htop
+          nano
+          repositorio
           rootfs
           site
           wg
           ;
         kernel = escopo.linux;
+        apk = escopo.apk-tools-host;
         x11 = pkgs.linkFarm "x11" (map (p: { name = p.pname; path = p; }) x11.pacotes);
         default = site;
       };

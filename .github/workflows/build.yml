@@ -85,7 +85,11 @@ jobs:
         name: Teste da página
         run: |
           npm install --no-audit --no-fund
-          node servir.js site 8080 & sleep 1
+          # Assina uma cópia com uma chave de teste; a página publicada recebe a dela.
+          cp -r site site-teste
+          pacotes/assinar.sh site-teste "$RUNNER_TEMP/teste.pem" \
+            "$(nix build --no-link --print-out-paths --no-write-lock-file .#apk)/bin/apk"
+          node servir.js site-teste 8080 & sleep 1
           timeout 300 node testes/pagina.mjs http://127.0.0.1:8080/
           PASSOS=$(cat testes/tela.passos.json) node --experimental-websocket --no-warnings \
             testes/tela.mjs http://127.0.0.1:8080/ 120

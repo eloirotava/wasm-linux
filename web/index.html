@@ -45,6 +45,7 @@
       import { createNetwork, hostFetchNetwork } from "lowland/machine";
       import { relay, temRelay } from "./rede.js";
       import { abrirTela } from "./tela.js";
+      import { ligarPacotes } from "./pacotes.js";
       import { abrirDisco, apagarDisco, copiaDoDisco, restaurarDisco } from "./disco.js";
 
       const term = new Terminal({ convertEol: true, fontFamily: "monospace" });
@@ -102,6 +103,7 @@
       window.linux = linux;
       let desligando = false;
       await linux.run(["hostname", "wasm-linux"]);
+      if (saida === relay) await ligarPacotes(linux).catch((e) => console.warn("pacotes:", e));
       if (disco) {
         // Fechar a aba é como puxar a tomada: manda gravar logo.
         await linux.run(["sh", "-c",

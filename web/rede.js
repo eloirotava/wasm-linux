@@ -1,4 +1,6 @@
 // O lado da página do relay.js: opções de rede para createNetwork().
+import { ENDERECO, SERVIDOR, servirPacotes } from "./pacotes.js";
+
 const base = new URL("./rede/", import.meta.url);
 
 export async function temRelay() {
@@ -11,6 +13,7 @@ export async function temRelay() {
 }
 
 async function resolveDns(nome) {
+  if (nome.toLowerCase() === SERVIDOR) return [ENDERECO];
   const url = new URL("dns", base);
   url.searchParams.set("nome", nome);
   const resposta = await fetch(url);
@@ -18,6 +21,7 @@ async function resolveDns(nome) {
 }
 
 async function connectTcp(sessao) {
+  if (sessao.target.hostname === ENDERECO) return servirPacotes(sessao);
   const url = new URL("tcp", base);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("ip", sessao.target.hostname);

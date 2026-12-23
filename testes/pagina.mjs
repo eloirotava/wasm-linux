@@ -98,6 +98,21 @@ await recarrega();
 await espera("segunda partida", pronta);
 await comando("arquivos sobreviveram", "cat /root/a /root/b", /guardado\nsolto/);
 
+// O repositório da página: instala o nano, escreve, salva e sai.
+await comando("apk add nano", "apk update && apk add nano && nano --version", /GNU nano, version \d/);
+await digita("clear; nano /root/nota.txt\r");
+await espera("nano desenha", async () => /GNU nano \d/.test(await tela()) && /\^X/.test(await tela()));
+await digita("feito no nano");
+await espera("nano mostra o texto", async () => /feito no nano/.test(await tela()));
+console.log(await tela());
+await digita("\x18"); // ^X
+await espera("nano pergunta se salva", async () => /Save modified buffer/.test(await tela()));
+await digita("y");
+await espera("nano confirma o nome", async () => /File Name to Write/.test(await tela()));
+await digita("\r");
+await espera("nano sai", async () => !/\^X/.test(await tela()));
+await comando("o nano salvou", "clear; cat /root/nota.txt", /feito no nano/);
+
 await digita("htop\r");
 await espera("htop desenha", async () => /Load average/.test(await tela()) && /F10/.test(await tela()));
 await dormir(2000);
