@@ -147,6 +147,11 @@ trocar(
     "config/makefiles/rust.mk",
     ("cargo_rustc_flags += -Clto$(if $(filter full,$(MOZ_LTO_RUST_CROSS)),=fat)\n", ""),
 )
+# O conferidor de estilo da Mozilla lê os testes, que o default.nix deixa de fora.
+trocar(
+    "js/src/build/moz.build",
+    ('if CONFIG["ENABLE_TESTS"] or CONFIG["JS_STANDALONE"]:', 'if CONFIG["ENABLE_TESTS"]:'),
+)
 # Neste Linux todo programa é estático, com a libc++ dentro.
 trocar(
     "build/moz.configure/flags.configure",
