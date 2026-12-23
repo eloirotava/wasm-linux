@@ -22,16 +22,19 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/compilar.sh" <<'FIM'
           set -e
+          export NIX_ENFORCE_PURITY=0
           cd "$RUNNER_TEMP"
           phases="unpackPhase patchPhase" genericBuild
           fazer() { command make -j"$(nproc)" HOSTCC=cc "$@"; }
           fazer mrproper > /dev/null
-          fazer defconfig
+          fazer defconfig 2>&1 | tail -40
+          test -s .config
           grep -E '^CONFIG_' "$GITHUB_WORKSPACE/kernel.config" | while read -r opcao; do
             grep -qxF "$opcao" .config || echo "fora do .config: $opcao"
           done
           fazer -k vmlinux.wasm > ../saida.log 2>&1 && ls -l vmlinux.wasm || {
             grep -nE 'error|undefined|Error [0-9]' ../saida.log | sort -t: -k2 -u | head -150
+            tail -15 ../saida.log
             exit 1
           }
           FIM
