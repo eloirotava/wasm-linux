@@ -53,7 +53,7 @@ rec {
     postPatch = ''
       patchShebangs --build .
       # Sem fork(): quem chama já trata a falha.
-      sed -i 's/\bfork ()/((pid_t) -1)/' dbus/*.c tools/*.c
+      sed -i 's/\bfork ()/((pid_t) -1)/' dbus/*.c tools/*.c test/*.c
     '';
     mesonFlags = [
       "-Dtraditional_activation=false"
