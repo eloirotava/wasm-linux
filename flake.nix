@@ -245,15 +245,29 @@
         kernel = escopo.linux;
         firefox-ambiente = firefox-navegador.ambiente;
         # O Firefox já convertido vem de fora do Nix, em FIREFOX_PASTA (--impure).
-        firefox-disco = escopo.vm-test.testDisk {
-          name = "firefox";
-          init = ./testes/firefox.sh;
-          contents = [
+        firefox-disco = escopo.mkImage {
+          name = "firefox-disco";
+          packages = [
             escopo.busybox
             x11.dados
             firefox-pronto
           ];
+          files = {
+            "/init" = {
+              source = ./testes/firefox.sh;
+              mode = "0755";
+            };
+            "/vm-test-setup-dev-fd" = {
+              source = "${lowland}/distro/build-support/vm-test/setup-dev-fd.sh";
+              mode = "0755";
+            };
+            "/vm-test-init" = {
+              source = "${escopo.vm-test.testInit}/bin/vm-test-init";
+              mode = "0755";
+            };
+          };
           format = "ext4";
+          size = "1G";
         };
         firefox-bancada = pkgs.linkFarm "firefox-bancada" {
           node = pkgs.nodejs_26;
