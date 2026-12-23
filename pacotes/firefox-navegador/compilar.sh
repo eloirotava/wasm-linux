@@ -25,6 +25,19 @@ configurar)
     patch -p1 -d fonte/third_party/rust/libc < "$REMENDOS_LIBC/libc-wasm32-linux.patch"
     sed -i 's/"files":{[^}]*}/"files":{}/' fonte/third_party/rust/libc/.cargo-checksum.json
     cp "$MMAP_ZINHO" fonte/libmmapzinho.a
+    # As cópias do GTK de bibliotecas que o Firefox também traz.
+    todas=() donas=()
+    for d in ${PKG_CONFIG_PATH//:/ }; do
+      [ "$(basename "$(dirname "$d")")" = lib ] || continue
+      for a in "$(dirname "$d")"/*.a; do
+        [ -f "$a" ] || continue
+        todas+=("$a")
+        case ${a##*/} in libcairo.a | libpixman-1.a | libpng16.a | libexpat.a | libharfbuzz.a | libfribidi.a | libz.a) donas+=("$a") ;; esac
+      done
+    done
+    python3 "$aqui/isolar.py" fonte/bib-gtk --donas "${donas[@]}" --todas "${todas[@]}" || exit 1
+    for a in fonte/bib-gtk/*.a; do llvm-ranlib "$a" && llvm-nm "$a" > /dev/null || exit 1; done
+    llvm-nm fonte/bib-gtk/libcairo.a | grep ' [TU] ' | awk '{print $NF}' | sort -u | head -5
     # Onde o código ainda trata wasm32 de um jeito próprio, para consulta.
     grep -rnE 'target_arch = "wasm32"|target_family = "wasm"' fonte --include=*.rs --include=Cargo.toml > /tmp/wasm32.txt
   }

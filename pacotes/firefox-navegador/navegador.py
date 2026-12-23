@@ -130,7 +130,7 @@ trocar(
         'browser_linkage = "standalone"\n',
         'browser_linkage = "standalone"\nif CONFIG["TARGET_CPU"] == "wasm32":\n'
         '    browser_linkage = "dependent"\n    LDFLAGS += [\n'
-        '        TOPSRCDIR + "/libmmapzinho.a",\n        "-Wl,--max-memory=4294967296",\n'
+        '        TOPSRCDIR + "/libmmapzinho.a",\n        "-L" + TOPSRCDIR + "/bib-gtk",\n        "-Wl,--max-memory=4294967296",\n'
         '        "-Wl,--error-limit=0",\n    ]\n',
     ),
 )
@@ -242,3 +242,9 @@ trocar(
 )
 # Outro programa com o Firefox inteiro dentro; "firefox -xpcshell" faz o mesmo.
 trocar("js/xpconnect/moz.build", ('DIRS += ["shell"]', 'if CONFIG["TARGET_CPU"] != "wasm32":\n    DIRS += ["shell"]'))
+trocar("widget/gtk/mozgtk/mozgtk.c", ("#ifdef MOZ_X11", "#if defined(MOZ_X11) && !defined(__wasm__)"))
+trocar(
+    "media/libsoundtouch/src/moz.build",
+    ('    SOURCES += ["/config/external/rlbox/rlbox_thread_locals.cpp"]', "    pass  # já vem de config/external/rlbox"),
+)
+trocar("ipc/chromium/src/third_party/moz.build", ("            'libevent/epoll_sub.c',\n", ""))
