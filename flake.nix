@@ -103,6 +103,11 @@
       };
 
       x11 = pkgs.callPackage ./pacotes/x11 { inherit (escopo) stdenv zlib openssl; };
+      gtk = pkgs.callPackage ./pacotes/gtk {
+        inherit (escopo) stdenv zlib;
+        inherit x11;
+      };
+      inherit (gtk) mousepad;
       cloudflared = pkgs.callPackage ./pacotes/cloudflared.nix {
         inherit (escopo) rustPlatform;
         src = cloudflared-rs;
@@ -185,6 +190,7 @@
           cloudflared
           firefox
           htop
+          mousepad
           nano
           repositorio
           rootfs

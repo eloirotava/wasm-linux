@@ -112,6 +112,8 @@ let
     );
 in
 rec {
+  inherit autotools meson;
+
   expat = autotools {
     nome = "expat";
     configureFlags = [
