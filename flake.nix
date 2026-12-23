@@ -191,6 +191,8 @@
         installPhase = ''
           mkdir -p $out/usr/lib $out/bin
           cp -r . $out/usr/lib/firefox
+          sed -i -E 's#/nix/store/[0-9a-z]{32}-##g' \
+            $out/usr/lib/firefox/chrome/toolkit/content/global/buildconfig.html
           ln -s ../usr/lib/firefox/firefox $out/bin/firefox
         '';
       };
