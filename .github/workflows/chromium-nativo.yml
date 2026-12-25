@@ -1,0 +1,55 @@
+name: chromium-nativo
+# O Chromium como programa da máquina, por etapas. Etapa 1: o motor V8.
+on:
+  push:
+    branches: ['**']
+    paths: ['pacotes/chromium-nativo/**', '.github/workflows/chromium-nativo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chromium-nativo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  v8:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      SCCACHE_DIR: /home/runner/sccache
+      SCCACHE_CACHE_SIZE: 1500M
+      SCCACHE_IDLE_TIMEOUT: 0
+    steps:
+      - uses: actions/checkout@v6
+      - name: Abrir espaço no disco do servidor
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h /
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: v8-sccache-${{ github.run_id }}
+          restore-keys: v8-sccache-
+      - name: sccache
+        run: |
+          curl -sfL https://github.com/mozilla/sccache/releases/download/v0.10.0/sccache-v0.10.0-x86_64-unknown-linux-musl.tar.gz | sudo tar xz -C /usr/local/bin --strip-components=1 --wildcards '*/sccache'
+          sccache --version
+      - name: Baixar
+        shell: bash
+        run: bash pacotes/chromium-nativo/v8.sh baixar 2>&1 | tee /tmp/baixar.log | tail -80
+      - name: Compilar
+        shell: bash
+        run: bash pacotes/chromium-nativo/v8.sh compilar 2>&1 | tee /tmp/compilar.log | tail -60 | cut -c1-600
+      - name: Testar no Node
+        run: bash pacotes/chromium-nativo/v8.sh testar
+      - if: always()
+        run: |
+          sccache --show-stats || true
+          [ ! -f /tmp/compilar.log ] || grep -E 'error:|undefined symbol|FAILED' /tmp/compilar.log | cut -c1-260 | sort | uniq -c | sort -rn | head -80
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro
+          path: /tmp/*.log
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/sccache
+          key: v8-sccache-${{ github.run_id }}

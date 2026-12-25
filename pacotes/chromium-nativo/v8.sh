@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# O V8 em wasm, só com o interpretador (sem gerar código), a partir do fork
+# github.com/BrowserPorts/v8-wasm. As rotinas embutidas saem como wasm nativo.
+#   v8.sh baixar | compilar | testar
+set -eu
+V8=eabb669acc3abff6e2dda872b59855b1a9842c4d
+EMSDK=${EMSDK_VERSAO:-latest}
+base=$HOME/v8s
+mkdir -p "$base"; cd "$base"
+export PATH=$base/depot_tools:$PATH DEPOT_TOOLS_UPDATE=0
+case $1 in
+baixar)
+  git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+  "$base/depot_tools/ensure_bootstrap"
+  cat > .gclient <<G
+solutions = [{ "name": "v8", "url": "https://github.com/BrowserPorts/v8-wasm.git@$V8",
+  "deps_file": "DEPS", "managed": False,
+  "custom_deps": { "v8/test/test262/data": None, "v8/test/mozilla/data": None,
+    "v8/test/benchmarks/data": None, "v8/third_party/catapult": None } }]
+G
+  gclient sync --no-history -j8
+  git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git v8/third_party/emsdk-nosso
+  (cd v8/third_party/emsdk-nosso && ./emsdk install "$EMSDK" && ./emsdk activate "$EMSDK" && cat .emscripten)
+  python3 - <<'P'
+p='v8/build/toolchain/wasm/BUILD.gn'; s=open(p).read()
+s=s.replace('//third_party/emsdk/upstream','//third_party/emsdk-nosso/upstream')
+s=s.replace('executable_extension = ".html"','executable_extension = ".js"')
+s=s.replace('  toolchain_args = {','''  extra_cppflags = "-pthread"
+  extra_ldflags = "-pthread -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sNODERAWFS=1 -sPROXY_TO_PTHREAD=1 -sEXIT_RUNTIME=1"
+  toolchain_args = {''',1)
+s=s.replace('"{{output_dir}}/{{target_output_name}}.wasm.debug.wasm",','')
+open(p,'w').write(s); print(s)
+P
+  du -sh v8; df -h /
+  ;;
+compilar)
+  cd v8
+  . third_party/emsdk-nosso/emsdk_env.sh
+  mkdir -p out/node
+  cat > out/node/args.gn <<G
+custom_toolchain = "//build/toolchain/wasm:wasm"
+v8_wasm_host_node = "$(which node)"
+is_debug = false
+symbol_level = 0
+is_component_build = false
+use_siso = false
+use_remoteexec = false
+clang_use_chrome_plugins = false
+treat_warnings_as_errors = false
+cc_wrapper = "sccache"
+v8_jitless = true
+v8_enable_lite_mode = false
+v8_enable_webassembly = false
+v8_enable_sparkplug = false
+v8_enable_maglev = false
+v8_enable_turbofan = false
+v8_enable_i18n_support = false
+v8_enable_temporal_support = false
+v8_use_external_startup_data = false
+G
+  gn gen out/node
+  ninja -C out/node -k 0 d8
+  ls -l out/node/d8*
+  ;;
+testar)
+  cd v8
+  . third_party/emsdk-nosso/emsdk_env.sh
+  cat > /tmp/t.js <<'J'
+const f = (n) => (n < 2 ? n : f(n - 1) + f(n - 2));
+print([1,2,3].map((x) => x * 14).join(), 2n ** 100n);
+print("2026-12-25".match(/(?<ano>\d{4})/).groups.ano, JSON.stringify({ a: [1, { b: null }] }));
+let t = performance.now(); f(25); print("TEMPO fib(25) " + (performance.now() - t).toFixed(0) + " ms");
+J
+  node out/node/d8.js /tmp/t.js
+  ;;
+esac
