@@ -38,7 +38,8 @@ jobs:
         shell: bash
         run: bash pacotes/chromium-nativo/v8.sh compilar 2>&1 | tee /tmp/compilar.log | tail -60 | cut -c1-600
       - name: Testar no Node
-        run: bash pacotes/chromium-nativo/v8.sh testar
+        shell: bash
+        run: bash pacotes/chromium-nativo/v8.sh testar 2>&1 | tee /tmp/testar.log
       - if: always()
         run: |
           sccache --show-stats || true

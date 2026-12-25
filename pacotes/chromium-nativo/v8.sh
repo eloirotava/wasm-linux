@@ -34,6 +34,12 @@ p='v8/build/config/BUILDCONFIG.gn'; s=open(p).read()
 s,n=re.subn(r'(target_os == "emscripten"\) \{).*?\n\}', r'\1\n  _default_toolchain = "//build/toolchain/wasm:wasm"\n}', s, count=1, flags=re.S)
 assert n==1
 open(p,'w').write(s); print(s[s.index('target_os == "zos") {'):][:500])
+# As exceções do C++ no mesmo formato que o setjmp: as do próprio wasm.
+p='v8/build/config/compiler/BUILD.gn'; s=open(p).read()
+a=s.index('config("exceptions")'); f=s.index('\n}\n',a); c=s[a:f]
+assert '"-fexceptions"' in c
+s=s[:a]+c.replace('"-fexceptions"','"-fwasm-exceptions"')+s[f:]
+open(p,'w').write(s)
 P
   du -sh v8; df -h /
   ;;
@@ -50,7 +56,7 @@ use_allocator_shim = false
 use_custom_libcxx = false
 use_custom_libcxx_for_host = false
 use_clang_modules = false
-v8_wasm_host_node = "$(which node)"
+v8_wasm_host_node = "$EMSDK_NODE"
 is_debug = false
 symbol_level = 0
 is_component_build = false
@@ -82,6 +88,6 @@ print([1,2,3].map((x) => x * 14).join(), 2n ** 100n);
 print("2026-12-25".match(/(?<ano>\d{4})/).groups.ano, JSON.stringify({ a: [1, { b: null }] }));
 let t = performance.now(); f(25); print("TEMPO fib(25) " + (performance.now() - t).toFixed(0) + " ms");
 J
-  node out/node/d8.cjs /tmp/t.js
+  "$EMSDK_NODE" out/node/d8.cjs /tmp/t.js
   ;;
 esac
