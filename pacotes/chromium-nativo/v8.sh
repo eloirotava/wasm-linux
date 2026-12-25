@@ -25,11 +25,15 @@ G
 p='v8/build/toolchain/wasm/BUILD.gn'; s=open(p).read()
 s=s.replace('//third_party/emsdk/upstream','//third_party/emsdk-nosso/upstream')
 s=s.replace('executable_extension = ".html"','executable_extension = ".js"')
-s=s.replace('  toolchain_args = {','''  extra_cppflags = "-pthread"
-  extra_ldflags = "-pthread -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sNODERAWFS=1 -sPROXY_TO_PTHREAD=1 -sEXIT_RUNTIME=1"
-  toolchain_args = {''',1)
+s=s.replace('  toolchain_args = {','  extra_cppflags = "-pthread"\n  extra_ldflags = "-pthread"\n  toolchain_args = {',1)
 s=s.replace('"{{output_dir}}/{{target_output_name}}.wasm.debug.wasm",','')
-open(p,'w').write(s); print(s)
+open(p,'w').write(s)
+# O GN recusa o wasm como alvo principal; aqui ele é o alvo.
+import re
+p='v8/build/config/BUILDCONFIG.gn'; s=open(p).read()
+s,n=re.subn(r'(target_os == "emscripten"\) \{).*?\n\}', r'\1\n  _default_toolchain = "//build/toolchain/wasm:wasm"\n}', s, count=1, flags=re.S)
+assert n==1
+open(p,'w').write(s); print(s[s.index('target_os == "zos") {'):][:500])
 P
   du -sh v8; df -h /
   ;;
@@ -38,7 +42,14 @@ compilar)
   . third_party/emsdk-nosso/emsdk_env.sh
   mkdir -p out/node
   cat > out/node/args.gn <<G
-custom_toolchain = "//build/toolchain/wasm:wasm"
+target_os = "emscripten"
+target_cpu = "wasm"
+use_debug_fission = false
+clang_use_unsafe_buffers_plugin = false
+use_allocator_shim = false
+use_custom_libcxx = false
+use_custom_libcxx_for_host = false
+use_clang_modules = false
 v8_wasm_host_node = "$(which node)"
 is_debug = false
 symbol_level = 0
@@ -71,6 +82,6 @@ print([1,2,3].map((x) => x * 14).join(), 2n ** 100n);
 print("2026-12-25".match(/(?<ano>\d{4})/).groups.ano, JSON.stringify({ a: [1, { b: null }] }));
 let t = performance.now(); f(25); print("TEMPO fib(25) " + (performance.now() - t).toFixed(0) + " ms");
 J
-  node out/node/d8.js /tmp/t.js
+  node out/node/d8.cjs /tmp/t.js
   ;;
 esac
