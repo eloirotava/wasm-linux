@@ -25,7 +25,7 @@ G
 p='v8/build/toolchain/wasm/BUILD.gn'; s=open(p).read()
 s=s.replace('//third_party/emsdk/upstream','//third_party/emsdk-nosso/upstream')
 s=s.replace('executable_extension = ".html"','executable_extension = ".js"')
-s=s.replace('  toolchain_args = {','  extra_cppflags = "-pthread"\n  extra_ldflags = "-pthread"\n  toolchain_args = {',1)
+s=s.replace('  toolchain_args = {','  extra_cppflags = "-pthread -mtail-call"\n  extra_asmflags = "-pthread -mtail-call"\n  extra_ldflags = "-pthread"\n  toolchain_args = {',1)
 s=s.replace('"{{output_dir}}/{{target_output_name}}.wasm.debug.wasm",','')
 open(p,'w').write(s)
 # O GN recusa o wasm como alvo principal; aqui ele é o alvo.
@@ -67,7 +67,8 @@ treat_warnings_as_errors = false
 cc_wrapper = "sccache"
 v8_jitless = true
 v8_enable_lite_mode = false
-v8_enable_webassembly = false
+v8_enable_webassembly = true
+v8_enable_drumbrake = true
 v8_enable_sparkplug = false
 v8_enable_maglev = false
 v8_enable_turbofan = false
