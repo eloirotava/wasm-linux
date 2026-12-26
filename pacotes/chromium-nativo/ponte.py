@@ -38,6 +38,6 @@ while i < len(args):
 if compila:
     sai += ["-w", "-Qunused-arguments", "-fno-pic", "-matomics", "-mbulk-memory", "-mtail-call"]
 else:
-    sai += [os.environ["MMAP_ZINHO"], "-Wl,--table-base=1024", "-Wl,--error-limit=0"]
+    sai += [os.environ["MMAP_ZINHO"], os.environ["FIM_DE_THREAD"], "-Wl,--table-base=1024", "-Wl,--error-limit=0"]
 compilador = os.environ["MAQ_CC" if modo == "cc" else "MAQ_CXX"]
 os.execvp(compilador, [compilador, *sai])

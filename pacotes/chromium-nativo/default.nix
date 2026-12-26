@@ -1,11 +1,24 @@
 # O ambiente para compilar o Chromium por etapas. Como no Firefox, a árvore é
 # grande demais para uma compilação do Nix que recomeça do zero a cada erro.
 { pkgs, stdenv, mmap }:
+let
+  # __cxa_thread_atexit_impl(), que a musl não tem; a mesma do Firefox.
+  fim-de-thread = stdenv.mkDerivation {
+    name = "fim-de-thread";
+    dontUnpack = true;
+    buildPhase = ''
+      $CXX -O2 -include stdint.h -x c++ -c ${../firefox-navegador/fim_de_thread.inc} -o fim.o
+      $AR rcs libfim.a fim.o
+    '';
+    installPhase = "install -Dm644 libfim.a $out/lib/libfim.a";
+  };
+in
 stdenv.mkDerivation {
   name = "chromium-ambiente";
   nativeBuildInputs = [ pkgs.binaryen ];
   NIX_CFLAGS_COMPILE = "-I${mmap}/include";
   MMAP_ZINHO = "${mmap}/lib/libmmapzinho.a";
+  FIM_DE_THREAD = "${fim-de-thread}/lib/libfim.a";
   maxMemory = 4 * 1024 * 1024 * 1024;
   dontUnpack = true;
   installPhase = "touch $out";
