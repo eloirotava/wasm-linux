@@ -44,9 +44,6 @@ gcc_toolchain("maquina") {
 }
 '''.replace("llvm-ar", os.environ["AR"]).replace("llvm-nm", os.environ["NM"]))
 
-with (raiz / "build/rust/known-target-triples.txt").open("a") as f:
-    f.write("wasm-unknown-linux-gnu\n")
-
 # "É wasm" quer dizer duas coisas no fork: o processador e o Emscripten.
 trocar("gni/v8.gni", ('if (is_wasm) {\n  v8_executable_suffix = ".cjs"',
                       'if (v8_current_cpu == "wasm") {\n  v8_executable_suffix = ".cjs"'))

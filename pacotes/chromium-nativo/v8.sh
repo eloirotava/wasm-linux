@@ -119,6 +119,7 @@ maquina)
 target_os = "linux"
 target_cpu = "wasm"
 custom_toolchain = "//build/toolchain/maquina:maquina"
+enable_rust = false
 v8_snapshot_toolchain = "//build/toolchain/wasm:wasm"
 v8_wasm_host_node = "$no"
 use_sysroot = false
