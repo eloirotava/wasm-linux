@@ -4,7 +4,7 @@
 #   v8.sh baixar | compilar | testar
 set -eu
 V8=eabb669acc3abff6e2dda872b59855b1a9842c4d
-EMSDK=${EMSDK_VERSAO:-latest}
+EMSDK=${EMSDK_VERSAO:-7.0.5}
 base=$HOME/v8s
 aqui=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$base"; cd "$base"
@@ -50,6 +50,11 @@ size_t CollectStackTrace(const void** trace, size_t count) { return 0; }
 """)
 p='v8/third_party/partition_alloc/src/partition_alloc/page_allocator_internals_posix.h'; s=open(p).read()
 i=s.index('\nnamespace partition_alloc'); s=s[:i]+'\n#include "partition_alloc/paginas.h"\n'+s[i:]
+open(p,'w').write(s)
+# O leitor de metadados do Emscripten não conhece constantes decimais.
+p='v8/third_party/emsdk-nosso/upstream/emscripten/tools/webassembly.py'; s=open(p).read()
+a='        case OpCode.REF_NULL:\n'; assert s.count(a)==1
+s=s.replace(a,'        case OpCode.F32_CONST:\n          args.append(self.buf.read(4))\n        case OpCode.F64_CONST:\n          args.append(self.buf.read(8))\n'+a)
 open(p,'w').write(s)
 P
   cp "$aqui/paginas.h" v8/third_party/partition_alloc/src/partition_alloc/
