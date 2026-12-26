@@ -29,3 +29,6 @@ trocar("build/config/rust.gni",
         '} else if (current_cpu == "x86") {'))
 with (raiz / "build/rust/known-target-triples.txt").open("a") as f:
     f.write("wasm32-unknown-linux-musl\n")
+
+# O Node que roda o gerador do instantâneo vem do args.gn.
+trocar("v8/gni/v8.gni", ("v8_wasm_host_node = wasm_host_node", 'v8_wasm_host_node = ""'))
