@@ -27,7 +27,7 @@ while i < len(args):
         i += 1
         continue
     if a.startswith("-Wl,") and not compila:
-        if "--export" in a or "whole-archive" in a or "-group" in a:
+        if "--export" in a or "whole-archive" in a:
             sai.append(a)
     elif a.startswith("-Wa,") or a.startswith("-Wp,"):
         pass
