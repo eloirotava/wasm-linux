@@ -18,7 +18,7 @@ baixar)
   curl -sfL "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-$VERSAO-lite.tar.xz" |
     tar -xJ -C src --strip-components=1
   git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
-  depot_tools/ensure_bootstrap
+  "$base/depot_tools/ensure_bootstrap"
   cd src
   # O motor
   rm -rf v8 && git init -q v8 && git -C v8 fetch -q --depth 1 https://github.com/BrowserPorts/v8-wasm.git "$V8"
@@ -27,7 +27,7 @@ baixar)
   python3 tools/clang/scripts/update.py
   python3 tools/rust/update_rust.py
   gn=$(sed -n "s/.*'gn_version': '\(.*\)'.*/\1/p" DEPS)
-  cipd install gn/gn/linux-amd64 "$gn" -root buildtools/linux64
+  echo "gn/gn/linux-amd64 $gn" | cipd ensure -root buildtools/linux64 -ensure-file -
   mkdir -p third_party/cpython3/host/bin third_party/node/linux/node-linux-x64
   ln -sf "$(command -v python3)" third_party/cpython3/host/bin/python3
   no=$(python3 - <<'P'
