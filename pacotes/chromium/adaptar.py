@@ -233,3 +233,34 @@ trocar("third_party/blink/renderer/core/editing/commands/clipboard_commands.cc",
        ("    std::optional<absl::uint128> sequence_number = 0;",
         "    Solto<std::optional<absl::uint128>> sequence_number =\n        std::optional<absl::uint128>(0);"),
        ("namespace blink {\n", '#include "third_party/blink/renderer/platform/heap/solto.h"\n\nnamespace blink {\n'))
+
+# ---- As cinco últimas ----
+for f, nomes in (("clipboard_item", ["sequence_number_"]),
+                 ("clipboard_promise", ["sequence_number_at_paste_start_", "sequence_number_at_read_start_"])):
+    d = "third_party/blink/renderer/modules/clipboard/"
+    p = raiz / (d + f + ".h")
+    s = p.read_text()
+    for n in nomes:
+        a = f"  std::optional<absl::uint128> {n};"
+        assert a in s, n
+        s = s.replace(a, f"  Solto<std::optional<absl::uint128>> {n} =\n      std::optional<absl::uint128>();")
+    p.write_text(s.replace("namespace blink {\n", '#include "third_party/blink/renderer/platform/heap/solto.h"\n\nnamespace blink {\n', 1))
+trocar("third_party/blink/renderer/modules/clipboard/clipboard_item.cc",
+       ("sequence_number_.has_value()", "sequence_number_.valor().has_value()"),
+       ("sequence_number_.value()", "sequence_number_.valor().value()"))
+trocar("third_party/blink/renderer/modules/clipboard/clipboard_promise.cc",
+       ("!sequence_number_at_paste_start_.has_value()", "!sequence_number_at_paste_start_.valor().has_value()"),
+       ("*sequence_number_at_paste_start_)", "*sequence_number_at_paste_start_.valor())"))
+# Na nossa libc++, percorrer um vector<bool> não devolve bool.
+trocar("content/browser/webid/document_metadata.cc",
+       ('#include "content/browser/webid/document_metadata.h"\n',
+        '#include <vector>\n\n#include "mojo/public/cpp/bindings/clone_traits.h"\n\nnamespace mojo {\ntemplate <>\n'
+        'struct CloneTraits<std::vector<bool>> {\n  static std::vector<bool> Clone(const std::vector<bool>& v) { return v; }\n};\n'
+        '}  // namespace mojo\n\n#include "content/browser/webid/document_metadata.h"\n'))
+trocar("components/permissions/permission_request_manager.cc",
+       ("request_sources_map_.find(request);\n  if (iter != request_sources_map_.end()) {\n    return !iter",
+        "request_sources_map_.find(\n      base::raw_ref<PermissionRequest>(const_cast<PermissionRequest&>(request)));\n"
+        "  if (iter != request_sources_map_.end()) {\n    return !iter"))
+trocar("sandbox/linux/seccomp-bpf-helpers/baseline_policy.cc",
+       ("#if !defined(__LP64__)\n  if (sysno == __NR_fcntl64)", "#if !defined(__LP64__) && !defined(__wasm__)\n  if (sysno == __NR_fcntl64)"),
+       ("#if !defined(__LP64__)\n  if (sysno == __NR_mmap2)", "#if !defined(__LP64__) && !defined(__wasm__)\n  if (sysno == __NR_mmap2)"))

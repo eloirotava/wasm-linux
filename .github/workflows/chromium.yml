@@ -7,6 +7,7 @@ on:
 jobs:
   # Cada servidor compila uma parte fixa dos arquivos e guarda o próprio cache.
   parte:
+    if: "!contains(github.event.head_commit.message, '[ligar]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     strategy:
@@ -73,12 +74,19 @@ jobs:
   # Com tudo compilado, junta os caches e liga o programa.
   ligar:
     needs: parte
+    if: always() && (needs.parte.result == 'success' || needs.parte.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     env: *ambiente
     steps:
       - *fontes
       - *espaco
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-ligar-${{ github.run_id }}
+          restore-keys: cr-ligar-
+      - run: mkdir -p ~/sccache; find ~/sccache -type f > /tmp/do-ligar; wc -l < /tmp/do-ligar
       - uses: actions/cache/restore@v4
         with:
           path: /home/runner/sccache
@@ -139,6 +147,11 @@ jobs:
         shell: bash
         run: |
           nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh compilar tudo 2>&1 | tee /tmp/compilar.log | grep -v 'warning' | tail -60 | cut -c1-600
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-ligar-${{ github.run_id }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:

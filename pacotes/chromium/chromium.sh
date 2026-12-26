@@ -98,7 +98,13 @@ for o in sys.stdin.read().split():
   # Espera o sccache parar de gravar e deixa no cache só o que esta rodada usou.
   sccache --show-stats; sccache --stop-server > /dev/null || true
   for _ in $(seq 60); do pgrep -x sccache > /dev/null || break; sleep 2; done
-  find "$SCCACHE_DIR" -type f ! -newer /tmp/inicio -delete
+  if [ "$2" = tudo ]; then  # os outros já guardaram a parte deles
+    touch /tmp/fim-ligar; sleep 1
+    [ ! -f /tmp/do-ligar ] || xargs -r -a /tmp/do-ligar touch -c
+    find "$SCCACHE_DIR" -type f ! -newerBm /tmp/inicio ! -newer /tmp/fim-ligar -delete
+  else
+    find "$SCCACHE_DIR" -type f ! -newer /tmp/inicio -delete
+  fi
   du -sh "$SCCACHE_DIR"
   exit $erro
   ;;

@@ -15,7 +15,12 @@ class Solto {
 
  public:
   Solto(const T& v) { memcpy(bytes_, &v, sizeof(T)); }
-  operator T() const {
+  template <typename U>
+    requires(!std::is_same_v<U, T> && !std::is_same_v<U, Solto> &&
+             std::is_convertible_v<const U&, T>)
+  Solto(const U& v) : Solto(T(v)) {}
+  operator T() const { return valor(); }
+  T valor() const {
     alignas(T) unsigned char b[sizeof(T)];
     memcpy(b, bytes_, sizeof(T));
     return *reinterpret_cast<T*>(b);
