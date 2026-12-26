@@ -77,7 +77,9 @@ configurar)
 compilar)
   cd src
   export MAQ_CC=$(command -v "$CC") MAQ_CXX=$(command -v "$CXX")
+  # O arquivo "alvos", enquanto existir, restringe a rodada ao que ele lista.
+  alvos=$aqui/alvos; [ -f "$alvos" ] || { alvos=/tmp/alvos; echo "${@:2}" > "$alvos"; }
   # Para antes do limite do servidor, para o cache ser guardado.
-  timeout -s INT "$(cat "$aqui/limite")" ninja -C out/maquina -k 0 "${@:2}"
+  timeout -s INT "$(cat "$aqui/limite")" xargs -a "$alvos" ninja -C out/maquina -k 0
   ;;
 esac

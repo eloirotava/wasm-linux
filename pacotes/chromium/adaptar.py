@@ -97,3 +97,95 @@ trocar("base/BUILD.gn",
 trocar("build/config/linux/BUILD.gn",
        ('(!use_custom_libcxx || current_cpu == "mipsel")',
         '((!use_custom_libcxx && current_cpu != "wasm") || current_cpu == "mipsel")'))
+
+# ---- O wasm como mais um processador ----
+trocar("base/synchronization/lock_subtle.h",
+       ('#else\n#error "Unsupported architecture for YieldProcessor()"',
+        '#elif defined(__wasm__)\n  // Não há instrução de pausa.\n#else\n#error "Unsupported architecture for YieldProcessor()"'))
+trocar("base/process/launch_posix.cc",
+       ("defined(ARCH_CPU_RISCV_FAMILY)\n  // The stack grows downward.",
+        "defined(ARCH_CPU_RISCV_FAMILY) || defined(__wasm__)\n  // The stack grows downward."))
+trocar("base/process/process_metrics_posix.cc",
+       ("size_t GetMallocUsageMallinfo() {\n", "size_t GetMallocUsageMallinfo() {\n#if defined(__wasm__)\n  return 0;  // A musl não tem mallinfo().\n#else\n"),
+       ("(minfo.hblkhd + minfo.arena);\n", "(minfo.hblkhd + minfo.arena);\n#endif\n"))
+trocar("components/update_client/update_query_params.cc",
+       ('#else\n#error "unknown arch"', '#elif defined(__wasm__)\n    "wasm";\n#else\n#error "unknown arch"'))
+# A musl só tem a forma antiga do resolvedor, como o OpenBSD.
+trocar("net/dns/public/scoped_res_state.cc", ("BUILDFLAG(IS_OPENBSD)", "(BUILDFLAG(IS_OPENBSD) || defined(__wasm__))"))
+trocar("net/dns/public/scoped_res_state.h", ("BUILDFLAG(IS_OPENBSD)", "(BUILDFLAG(IS_OPENBSD) || defined(__wasm__))"))
+trocar("third_party/webrtc/rtc_base/system/arch.h",
+       ("#elif defined(__EMSCRIPTEN__)", "#elif defined(__EMSCRIPTEN__) || defined(__wasm__)"))
+trocar("third_party/webrtc/rtc_base/platform_thread_types.cc",
+       ("#if !defined(WEBRTC_ARCH_ARM) && !defined(WEBRTC_ARCH_ARM64)",
+        "#if !defined(WEBRTC_ARCH_ARM) && !defined(WEBRTC_ARCH_ARM64) && !defined(__wasm__)"))
+trocar("third_party/perfetto/src/base/test/vm_test_utils.cc",
+       ("#elif PERFETTO_BUILDFLAG(PERFETTO_OS_NACL)", "#elif PERFETTO_BUILDFLAG(PERFETTO_OS_NACL) || defined(__wasm__)"))
+# No wasm de 32 bits, size_t é "unsigned long", diferente de uint32_t e uint64_t.
+trocar("third_party/perfetto/include/perfetto/tracing/internal/track_event_legacy.h",
+       ("  explicit LegacyTraceId(uint32_t raw_id) : raw_id_(raw_id) {}\n",
+        "  explicit LegacyTraceId(uint32_t raw_id) : raw_id_(raw_id) {}\n"
+        "#if defined(__wasm__)\n  explicit LegacyTraceId(unsigned long raw_id) : raw_id_(raw_id) {}\n#endif\n"))
+trocar("third_party/fontconfig/src/src/fccompat.c",
+       ("#if HAVE_RANDOM_R\n", "#if HAVE_RANDOM_R && !defined(__wasm__)\n"),
+       ("#elif HAVE_RANDOM\n", "#elif HAVE_RANDOM || defined(__wasm__)\n"))
+trocar("third_party/fontconfig/src/src/fcxml.c",
+       ("#if HAVE_GNU_STRERROR_R\n", "#if HAVE_GNU_STRERROR_R && !defined(__wasm__)\n"),
+       ("#elif HAVE_STRERROR_R\n", "#elif HAVE_STRERROR_R || defined(__wasm__)\n"))
+trocar("third_party/dawn/src/utils/force_crash.h", ("EM_ASM(debugger;);", "__builtin_trap();"))
+
+# ---- A caixa de areia do Linux ----
+# As chamadas do nosso kernel têm os números do ARM64; ela compila como se fosse
+# um. O programa roda com --no-sandbox: aqui não há seccomp.
+for p in [*raiz.glob("sandbox/linux/**/*"), *raiz.glob("sandbox/policy/linux/*")]:
+    if p.suffix not in (".cc", ".h"):
+        continue
+    s = novo = p.read_text()
+    for nome in ("__aarch64__", "ARCH_CPU_ARM64", "ARCH_CPU_ARM_FAMILY"):
+        novo = novo.replace(f"defined({nome})", f"(defined({nome}) || defined(__wasm__))")
+    if novo != s:
+        p.write_text(novo)
+trocar("sandbox/features.gni", ('current_cpu == "arm64" ||', 'current_cpu == "arm64" || current_cpu == "wasm" ||'))
+trocar("sandbox/linux/bpf_dsl/linux_syscall_ranges.h",
+       ("#define MAX_PUBLIC_SYSCALL __NR_syscalls",
+        "#if defined(__wasm__)\n#define MAX_PUBLIC_SYSCALL 1024u\n#else\n#define MAX_PUBLIC_SYSCALL __NR_syscalls\n#endif"))
+trocar("sandbox/linux/bpf_dsl/seccomp_macros.h",
+       ("#define SECCOMP_REG(_ctx, _reg) ((_ctx)->uc_mcontext.regs[_reg])\n",
+        "#if defined(__wasm__)  // Não há registradores a ler.\n"
+        "#define SECCOMP_REG(_ctx, _reg) (reinterpret_cast<unsigned long long*>(_ctx)[_reg])\n"
+        "#else\n#define SECCOMP_REG(_ctx, _reg) ((_ctx)->uc_mcontext.regs[_reg])\n#endif\n"),
+       ("#define SECCOMP_IP(_ctx) (_ctx)->uc_mcontext.pc\n",
+        "#if defined(__wasm__)\n#define SECCOMP_IP(_ctx) SECCOMP_REG(_ctx, 9)\n"
+        "#else\n#define SECCOMP_IP(_ctx) (_ctx)->uc_mcontext.pc\n#endif\n"))
+trocar("sandbox/linux/seccomp-bpf/syscall.cc",
+       ("asm(// We need", "#if !defined(__wasm__)\nasm(// We need"),
+       ("    );  // asm\n", "    );  // asm\n#endif\n"),
+       ("#elif (defined(__aarch64__) || defined(__wasm__))\n  intptr_t ret;",
+        "#elif defined(__wasm__)\n  intptr_t ret = -ENOSYS;\n#elif defined(__aarch64__)\n  intptr_t ret;"))
+
+# ---- O que fica de fora ----
+# O relator de travamentos lê registradores e memória de outro processo.
+trocar("components/crash/core/app/BUILD.gn",
+       ('static_library("app") {\n', 'if (current_cpu == "wasm") {\n  static_library("app") {\n'
+        '    sources = [\n      "crash_switches.cc",\n      "crash_switches.h",\n      "crashpad.h",\n'
+        '      "crashpad_nenhum.cc",\n    ]\n    defines = [ "CRASH_IMPLEMENTATION" ]\n    public_deps = [ ":lib" ]\n'
+        '    deps = [ "//base" ]\n  }\n} else {\n static_library("app") {\n'))
+p = raiz / "components/crash/core/app/BUILD.gn"
+s = p.read_text()
+i = s.index("\n}\n", s.index(' static_library("app") {'))
+p.write_text(s[:i] + "\n}\n" + s[i + 1:])
+trocar("content/shell/BUILD.gn",
+       ('    } else if (is_linux || is_chromeos) {\n      data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]',
+        '    } else if ((is_linux || is_chromeos) && current_cpu != "wasm") {\n      data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]'))
+# Não há bibliotecas .so: o que só servia a testes ou à placa de vídeo vira estático.
+trocar("base/test/BUILD.gn",
+       ('_target_type = "shared_library"\n', '_target_type = "shared_library"\nif (current_cpu == "wasm") {\n  _target_type = "source_set"\n}\n'),
+       ('    "//third_party/perfetto:libtrace_processor",\n  ]\n  if (is_android) {',
+        '    "//third_party/perfetto:libtrace_processor",\n  ]\n  if (current_cpu == "wasm") {\n'
+        '    sources -= [ "tracing/test_trace_processor_impl.cc" ]\n    sources += [ "tracing/test_trace_processor_nenhum.cc" ]\n'
+        '    deps -= [ "//third_party/perfetto:libtrace_processor" ]\n  }\n  if (is_android) {'))
+trocar("ui/gl/BUILD.gn", ('shared_library("dummy_', 'static_library("dummy_'))
+# O expat do sistema não existe; vai o que vem junto.
+trocar("third_party/expat/BUILD.gn", ("(is_linux && !is_castos)", '(is_linux && !is_castos && current_cpu != "wasm")'))
+trocar("chrome/BUILD.gn",  # só para o GN fechar: é do Chrome, que não compilamos
+       ('binary = "$root_out_dir/libEGL.so"', 'binary = "//chrome/VERSION"'),
+       ('binary = "$root_out_dir/libGLESv2.so"', 'binary = "//chrome/VERSION"'))
