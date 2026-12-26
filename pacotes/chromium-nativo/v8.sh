@@ -6,6 +6,7 @@ set -eu
 V8=eabb669acc3abff6e2dda872b59855b1a9842c4d
 EMSDK=${EMSDK_VERSAO:-latest}
 base=$HOME/v8s
+aqui=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$base"; cd "$base"
 export PATH=$base/depot_tools:$PATH DEPOT_TOOLS_UPDATE=0
 case $1 in
@@ -47,7 +48,11 @@ namespace partition_alloc::internal::base::debug {
 size_t CollectStackTrace(const void** trace, size_t count) { return 0; }
 }
 """)
+p='v8/third_party/partition_alloc/src/partition_alloc/page_allocator_internals_posix.h'; s=open(p).read()
+i=s.index('\nnamespace partition_alloc'); s=s[:i]+'\n#include "partition_alloc/paginas.h"\n'+s[i:]
+open(p,'w').write(s)
 P
+  cp "$aqui/paginas.h" v8/third_party/partition_alloc/src/partition_alloc/
   du -sh v8; df -h /
   ;;
 compilar)
