@@ -49,7 +49,6 @@ jobs:
           nix build --no-write-lock-file .#chromium-ambiente.inputDerivation -o /tmp/entradas
           nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh configurar 2>&1 | tee /tmp/configurar.log | tail -60 | cut -c1-600
       - name: Compilar
-        if: hashFiles('pacotes/chromium/so-configurar') == ''
         shell: bash
         run: |
           nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh compilar content_shell 2>&1 | tee /tmp/compilar.log | grep -v 'warning' | tail -60 | cut -c1-600

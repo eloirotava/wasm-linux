@@ -69,6 +69,6 @@ compilar)
   cd src
   export MAQ_CC=$(command -v "$CC") MAQ_CXX=$(command -v "$CXX")
   # Para antes do limite do servidor, para o cache ser guardado.
-  timeout "${LIMITE:-16800}" ninja -C out/maquina -k 0 "${@:2}"
+  timeout -s INT "$(cat "$aqui/limite")" ninja -C out/maquina -k 0 "${@:2}"
   ;;
 esac
