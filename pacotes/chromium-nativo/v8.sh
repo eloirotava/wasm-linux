@@ -40,6 +40,13 @@ a=s.index('config("exceptions")'); f=s.index('\n}\n',a); c=s[a:f]
 assert '"-fexceptions"' in c
 s=s[:a]+c.replace('"-fexceptions"','"-fwasm-exceptions"')+s[f:]
 open(p,'w').write(s)
+# O wasm não deixa um programa ler a própria pilha.
+with open('v8/src/base/debug/stack_trace_emscripten.cc','a') as f:
+  f.write("""
+namespace partition_alloc::internal::base::debug {
+size_t CollectStackTrace(const void** trace, size_t count) { return 0; }
+}
+""")
 P
   du -sh v8; df -h /
   ;;
