@@ -189,3 +189,15 @@ trocar("third_party/expat/BUILD.gn", ("(is_linux && !is_castos)", '(is_linux && 
 trocar("chrome/BUILD.gn",  # só para o GN fechar: é do Chrome, que não compilamos
        ('binary = "$root_out_dir/libEGL.so"', 'binary = "//chrome/VERSION"'),
        ('binary = "$root_out_dir/libGLESv2.so"', 'binary = "//chrome/VERSION"'))
+trocar("sandbox/linux/system_headers/linux_syscalls.h",
+       ('#include "sandbox/linux/system_headers/arm64_linux_syscalls.h"\n',
+        '#include "sandbox/linux/system_headers/arm64_linux_syscalls.h"\n'
+        "#if defined(__wasm__)  // Sem os nomes de 32 bits, que têm os mesmos números.\n"
+        + "".join(f"#undef __NR_{n}\n" for n in (
+            "fcntl64", "statfs64", "fstatfs64", "truncate64", "ftruncate64", "sendfile64",
+            "fstatat64", "fstat64", "mmap2", "fadvise64_64", "_llseek"))
+        + "#define MADV_REMOVE 9\n#define MAP_DENYWRITE 0x0800\n#define MAP_LOCKED 0x2000\n#endif\n"))
+trocar("third_party/webrtc/rtc_base/platform_thread_types.cc",
+       ("#include <linux/prctl.h>\n", "#if !defined(__wasm__)  // Na musl, sys/prctl.h já traz tudo.\n#include <linux/prctl.h>\n#endif\n"))
+# Dados só de leitura numa seção ELF própria: o wasm não tem nem uma coisa nem outra.
+trocar("base/BUILD.gn", ("protected_memory_enabled = !is_component_build &&", 'protected_memory_enabled = current_cpu != "wasm" && !is_component_build &&'))
