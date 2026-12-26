@@ -18,8 +18,8 @@ open(p,'w').write(s); print(s[s.index('target_os == "zos") {'):][:500])
 # As exceções do C++ no mesmo formato que o setjmp: as do próprio wasm.
 p=raiz+'/build/config/compiler/BUILD.gn'; s=open(p).read()
 a=s.index('config("exceptions")'); f=s.index('\n}\n',a); c=s[a:f]
-assert '"-fexceptions"' in c
-s=s[:a]+c.replace('"-fexceptions"','"-fwasm-exceptions"')+s[f:]
+t='    cflags_cc = [ "-fexceptions" ]\n'; assert t in c
+s=s[:a]+c.replace(t,'    if (is_wasm) {\n      cflags_cc = [ "-fwasm-exceptions" ]\n    } else {\n      cflags_cc = [ "-fexceptions" ]\n    }\n')+s[f:]
 open(p,'w').write(s)
 # O wasm não deixa um programa ler a própria pilha.
 with open(v8+'/src/base/debug/stack_trace_emscripten.cc','a') as f:

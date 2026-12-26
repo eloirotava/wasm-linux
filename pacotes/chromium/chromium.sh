@@ -42,6 +42,7 @@ P
     mkdir -p "$pasta"; curl -sfL "$url" | tar -xz -C "$pasta"
   done < /tmp/gcs.txt
   third_party/node/linux/node-linux-x64/bin/node --version
+  mkdir -p third_party/dawn/tools/golang && ln -sfn "$(go env GOROOT)" third_party/dawn/tools/golang/linux-amd64
   git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git third_party/emsdk-nosso
   (cd third_party/emsdk-nosso && ./emsdk install "$EMSDK" && ./emsdk activate "$EMSDK")
   pa=base/allocator/partition_allocator/src

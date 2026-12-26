@@ -80,3 +80,20 @@ trocar("third_party/blink/renderer/platform/BUILD.gn", ('    "fonts:font_format_
 trocar("third_party/blink/renderer/platform/fonts/opentype/font_format_check.cc",
        ('#include "base/containers/span_rust.h"\n', ''),
        ("base::SpanToRustSlice(sk_data->byteSpan())", "sk_data->byteSpan()"))
+
+# A biblioteca padrão do nosso Rust não traz as peças que desenham a pilha.
+trocar("build/rust/std/BUILD.gn",
+       ("  stdlib_files += added_rust_stdlib_libs\n",
+        '  stdlib_files += added_rust_stdlib_libs\n  if (current_cpu == "wasm") {\n    stdlib_files -= [\n'
+        '      "addr2line",\n      "adler2",\n      "gimli",\n      "memchr",\n      "miniz_oxide",\n      "object",\n    ]\n  }\n'),
+       ('    "profiler_builtins",\n    "rustc_std_workspace_alloc"', '    "rustc_std_workspace_alloc"'))
+# Nem o C++ sabe ler a própria pilha: o wasm não deixa.
+trocar("base/BUILD.gn",
+       ('      defines += [ "USE_SYMBOLIZE" ]\n      deps += [\n        ":dwarf_helpers",\n'
+        '        "//base/third_party/symbolize",\n',
+        '      if (current_cpu != "wasm") {\n        defines += [ "USE_SYMBOLIZE" ]\n        deps += [\n'
+        '          ":dwarf_helpers",\n          "//base/third_party/symbolize",\n        ]\n      }\n      deps += [\n'))
+# Não existe libatomic: as operações atômicas são instruções do wasm.
+trocar("build/config/linux/BUILD.gn",
+       ('(!use_custom_libcxx || current_cpu == "mipsel")',
+        '((!use_custom_libcxx && current_cpu != "wasm") || current_cpu == "mipsel")'))

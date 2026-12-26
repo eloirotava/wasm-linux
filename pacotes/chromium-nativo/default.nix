@@ -8,7 +8,8 @@ let
     dontUnpack = true;
     buildPhase = ''
       $CXX -O2 -include stdint.h -x c++ -c ${../firefox-navegador/fim_de_thread.inc} -o fim.o
-      $AR rcs libfim.a fim.o
+      $CC -O2 -I${./compat/include} -c ${./compat/fork.c} -o fork.o
+      $AR rcs libfim.a fim.o fork.o
     '';
     installPhase = "install -Dm644 libfim.a $out/lib/libfim.a";
   };
@@ -16,7 +17,7 @@ in
 stdenv.mkDerivation {
   name = "chromium-ambiente";
   nativeBuildInputs = [ pkgs.binaryen ];
-  NIX_CFLAGS_COMPILE = "-I${mmap}/include";
+  NIX_CFLAGS_COMPILE = "-I${mmap}/include -I${./compat/include}";
   MMAP_ZINHO = "${mmap}/lib/libmmapzinho.a";
   FIM_DE_THREAD = "${fim-de-thread}/lib/libfim.a";
   RUST_COMPILADOR = rust-toolchain.toolchain;

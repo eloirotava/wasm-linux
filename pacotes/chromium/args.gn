@@ -66,6 +66,7 @@ angle_build_vulkan_system_info = false
 angle_enable_vulkan = false
 angle_enable_swiftshader = false
 angle_enable_gl = false
+use_static_angle = true
 dawn_use_swiftshader = false
 use_dawn = false
 skia_use_dawn = false
