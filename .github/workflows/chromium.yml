@@ -1,49 +1,57 @@
 name: chromium
-# O Chromium como programa da máquina, a partir do V8 que já roda nela.
 on:
-  push:
-    branches: ['**']
-    paths: ['pacotes/chromium/**', '.github/workflows/chromium.yml']
   workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: chromium-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [chromium-nativo]
+    paths: ["pacotes/chromium/**", ".github/workflows/chromium.yml"]
 jobs:
-  chromium:
+  # Cada servidor compila uma parte fixa dos arquivos e guarda o próprio cache.
+  parte:
     runs-on: ubuntu-24.04
     timeout-minutes: 355
-    env:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env: &ambiente
       SCCACHE_DIR: /home/runner/sccache
       SCCACHE_CACHE_SIZE: 5G
       SCCACHE_IDLE_TIMEOUT: 0
     steps:
-      - uses: actions/checkout@v6
-      - name: Abrir espaço no disco do servidor
+      - &fontes
+        uses: actions/checkout@v6
+      - &espaco
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h /
       - uses: actions/cache/restore@v4
         with:
           path: /home/runner/sccache
-          key: cr-sccache-${{ github.run_id }}
-          restore-keys: cr-sccache-
-      - name: sccache
+          key: cr-p${{ matrix.n }}-${{ github.run_id }}
+          restore-keys: |
+            cr-p${{ matrix.n }}-
+            cr-sccache-
+      - &sccache
+        name: sccache
         run: |
           curl -sfL https://github.com/mozilla/sccache/releases/download/v0.10.0/sccache-v0.10.0-x86_64-unknown-linux-musl.tar.gz | sudo tar xz -C /usr/local/bin --strip-components=1 --wildcards '*/sccache'
           sccache --version
-      - name: Baixar
+      - &baixar
+        name: Baixar
         shell: bash
         run: bash pacotes/chromium/chromium.sh baixar 2>&1 | tee /tmp/baixar.log | tail -60
-      - uses: nixbuild/nix-quick-install-action@v35
+      - &nix
+        uses: nixbuild/nix-quick-install-action@v35
         with:
           nix_conf: accept-flake-config = true
-      - uses: actions/cache/restore@v4
+      - &kernel
+        uses: actions/cache/restore@v4
         with:
           path: /tmp/kernel
           key: kernel-nada
           restore-keys: kernel-
-      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
-      - name: Configurar
+      - &copia
+        run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - &configurar
+        name: Configurar
         shell: bash
         run: |
           nix build --no-write-lock-file .#chromium-ambiente.inputDerivation -o /tmp/entradas
@@ -51,18 +59,97 @@ jobs:
       - name: Compilar
         shell: bash
         run: |
-          nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh compilar content_shell 2>&1 | tee /tmp/compilar.log | grep -v 'warning' | tail -60 | cut -c1-600
-      - if: always()
-        run: |
-          sccache --show-stats || true
-          [ ! -f /tmp/compilar.log ] || grep -E 'error:|undefined symbol|FAILED' /tmp/compilar.log | cut -c1-260 | sort | uniq -c | sort -rn | head -80
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: registro
-          path: /tmp/*.log
+          nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh compilar ${{ matrix.n }} 2>&1 | tee /tmp/compilar.log | grep -v 'warning' | tail -60 | cut -c1-600
       - if: always()
         uses: actions/cache/save@v4
         with:
           path: /home/runner/sccache
-          key: cr-sccache-${{ github.run_id }}
+          key: cr-p${{ matrix.n }}-${{ github.run_id }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-${{ matrix.n }}
+          path: /tmp/*.log
+  # Com tudo compilado, junta os caches e liga o programa.
+  ligar:
+    needs: parte
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env: *ambiente
+    steps:
+      - *fontes
+      - *espaco
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p0-${{ github.run_id }}
+          restore-keys: cr-p0-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p1-${{ github.run_id }}
+          restore-keys: cr-p1-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p2-${{ github.run_id }}
+          restore-keys: cr-p2-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p3-${{ github.run_id }}
+          restore-keys: cr-p3-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p4-${{ github.run_id }}
+          restore-keys: cr-p4-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p5-${{ github.run_id }}
+          restore-keys: cr-p5-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p6-${{ github.run_id }}
+          restore-keys: cr-p6-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p7-${{ github.run_id }}
+          restore-keys: cr-p7-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p8-${{ github.run_id }}
+          restore-keys: cr-p8-
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-p9-${{ github.run_id }}
+          restore-keys: cr-p9-
+      - *sccache
+      - *baixar
+      - *nix
+      - *kernel
+      - *copia
+      - *configurar
+      - name: Compilar
+        shell: bash
+        run: |
+          nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium/chromium.sh compilar tudo 2>&1 | tee /tmp/compilar.log | grep -v 'warning' | tail -60 | cut -c1-600
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-ligar
+          path: /tmp/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content_shell
+          path: |
+            /home/runner/cr/src/out/maquina/content_shell
+            /home/runner/cr/src/out/maquina/*.pak
+            /home/runner/cr/src/out/maquina/*.dat
+            /home/runner/cr/src/out/maquina/*.bin
+            /home/runner/cr/src/out/maquina/locales

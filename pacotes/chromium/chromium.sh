@@ -77,9 +77,29 @@ configurar)
 compilar)
   cd src
   export MAQ_CC=$(command -v "$CC") MAQ_CXX=$(command -v "$CXX")
-  # O arquivo "alvos", enquanto existir, restringe a rodada ao que ele lista.
-  alvos=$aqui/alvos; [ -f "$alvos" ] || { alvos=/tmp/alvos; echo "${@:2}" > "$alvos"; }
+  # compilar tudo, ou compilar N: só a parte N dos arquivos, de 0 a 9. A 0 leva o
+  # V8 inteiro; as outras dividem o resto pelo nome, para cada uma ter seu cache.
+  touch /tmp/inicio
+  if [ "$2" = tudo ]; then
+    echo content_shell > /tmp/alvos
+  else
+    ninja -C out/maquina -t inputs content_shell | grep '\.o$' | python3 -c '
+import sys, zlib
+for o in sys.stdin.read().split():
+    v8 = o.startswith(("obj/v8/", "wasm/", "gen/"))
+    if o.startswith("clang_x64"):
+        continue
+    if (0 if v8 else 1 + zlib.crc32(o.encode()) % 9) == int(sys.argv[1]):
+        print(o)' "$2" > /tmp/alvos
+    wc -l < /tmp/alvos
+  fi
   # Para antes do limite do servidor, para o cache ser guardado.
-  timeout -s INT "$(cat "$aqui/limite")" xargs -a "$alvos" ninja -C out/maquina -k 0
+  erro=0; timeout -s INT "$(cat "$aqui/limite")" xargs -s 2000000 -a /tmp/alvos ninja -C out/maquina -k 0 || erro=$?
+  # Espera o sccache parar de gravar e deixa no cache só o que esta rodada usou.
+  sccache --show-stats; sccache --stop-server > /dev/null || true
+  for _ in $(seq 60); do pgrep -x sccache > /dev/null || break; sleep 2; done
+  find "$SCCACHE_DIR" -type f ! -newer /tmp/inicio -delete
+  du -sh "$SCCACHE_DIR"
+  exit $erro
   ;;
 esac
