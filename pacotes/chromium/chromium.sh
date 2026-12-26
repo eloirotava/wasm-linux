@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# O Chromium como programa do nosso Linux em wasm. Fontes oficiais da versão cujo
+# V8 é o mesmo do fork v8-wasm, com a pasta v8/ trocada pela do fork.
+#   chromium.sh baixar
+#   chromium.sh configurar | compilar   (dentro de `nix develop .#chromium-ambiente`)
+set -euo pipefail
+VERSAO=154.0.8037.57            # V8 15.4.80.11
+V8=eabb669acc3abff6e2dda872b59855b1a9842c4d
+EMSDK=7.0.5
+base=$HOME/cr
+aqui=$(cd "$(dirname "$0")" && pwd)
+v8nosso=$aqui/../chromium-nativo
+mkdir -p "$base"; cd "$base"
+export PATH=$base/depot_tools:$PATH DEPOT_TOOLS_UPDATE=0
+case $1 in
+baixar)
+  mkdir -p src
+  curl -sfL "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-$VERSAO-lite.tar.xz" |
+    tar -xJ -C src --strip-components=1
+  git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+  depot_tools/ensure_bootstrap
+  cd src
+  # O motor
+  rm -rf v8 && git init -q v8 && git -C v8 fetch -q --depth 1 https://github.com/BrowserPorts/v8-wasm.git "$V8"
+  git -C v8 checkout -q FETCH_HEAD
+  # As ferramentas do servidor, que o pacote de fontes não traz
+  python3 tools/clang/scripts/update.py
+  python3 tools/rust/update_rust.py
+  gn=$(sed -n "s/.*'gn_version': '\(.*\)'.*/\1/p" DEPS)
+  cipd install gn/gn/linux-amd64 "$gn" -root buildtools/linux64
+  mkdir -p third_party/cpython3/host/bin third_party/node/linux/node-linux-x64
+  ln -sf "$(command -v python3)" third_party/cpython3/host/bin/python3
+  no=$(python3 - <<'P'
+import re
+s = open("DEPS").read()
+print(re.search(r"'src/third_party/node/linux': \{.*?'object_name': '([^']+)'", s, re.S)[1])
+P
+)
+  curl -sfL "https://storage.googleapis.com/chromium-nodejs/$no" | tar -xz -C third_party/node/linux
+  third_party/node/linux/node-linux-x64/bin/node --version
+  git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git third_party/emsdk-nosso
+  (cd third_party/emsdk-nosso && ./emsdk install "$EMSDK" && ./emsdk activate "$EMSDK")
+  pa=base/allocator/partition_allocator/src
+  python3 -I "$v8nosso/emscripten.py" . v8 $pa
+  cp "$v8nosso/paginas.h" $pa/partition_alloc/
+  du -sh .; df -h /
+  ;;
+configurar)
+  export AR=$(command -v "$AR") NM=$(command -v "$NM")
+  cd src
+  python3 -I "$v8nosso/maquina.py" . "$v8nosso" v8
+  python3 -I "$aqui/adaptar.py" .
+  # O Rust da máquina, com a biblioteca padrão dele
+  mkdir -p "$base/rust/bin"
+  printf '#!/bin/sh\ncase " $* " in *" --sysroot"*) exec %s/bin/rustc "$@" ;; esac\nexec %s/bin/rustc --sysroot %s "$@"\n' \
+    "$RUST_COMPILADOR" "$RUST_COMPILADOR" "$RUST_SYSROOT" > "$base/rust/bin/rustc"
+  chmod 755 "$base/rust/bin/rustc"; ln -sfn "$RUST_SYSROOT/lib" "$base/rust/lib"
+  "$base/rust/bin/rustc" --version
+  mkdir -p out/maquina
+  { cat "$aqui/args.gn"
+    echo "v8_wasm_host_node = \"$(ls -d "$PWD"/third_party/emsdk-nosso/node/*/bin/node)\""
+    echo "rust_sysroot_absolute = \"$base/rust\""
+    echo "rustc_version = \"$("$base/rust/bin/rustc" --version | tr -dc 'a-z0-9')\""
+  } > out/maquina/args.gn
+  buildtools/linux64/gn gen out/maquina
+  ninja -C out/maquina -n content_shell | tail -1
+  ;;
+compilar)
+  cd src
+  export MAQ_CC=$(command -v "$CC") MAQ_CXX=$(command -v "$CXX")
+  # Para antes do limite do servidor, para o cache ser guardado.
+  timeout "${LIMITE:-16800}" ninja -C out/maquina -k 0 "${@:2}"
+  ;;
+esac

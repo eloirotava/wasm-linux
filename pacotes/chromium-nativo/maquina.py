@@ -1,6 +1,6 @@
 """Adapta a árvore do V8 (fork v8-wasm) para o nosso Linux em wasm: o processador
 é o wasm, mas o sistema é Linux, e não o Emscripten.
-uso: maquina.py PASTA_DO_V8 PASTA_DESTE_ARQUIVO"""
+uso: maquina.py RAIZ PASTA_DESTE_ARQUIVO [PASTA_DO_V8]"""
 import hashlib
 import os
 import stat
@@ -8,10 +8,15 @@ import sys
 from pathlib import Path
 
 raiz, aqui = Path(sys.argv[1]), Path(sys.argv[2])
+v8 = Path(sys.argv[3]) if len(sys.argv) > 3 else raiz
+
+
+def caminho(arquivo):
+    return (raiz if arquivo.startswith(("build/", "third_party/")) else v8) / arquivo
 
 
 def trocar(arquivo, *pares):
-    p = raiz / arquivo
+    p = caminho(arquivo)
     s = p.read_text()
     for a, d in pares:
         if a not in s:
@@ -57,7 +62,7 @@ trocar("BUILD.gn",
         '    if (v8_current_cpu == "wasm") {\n      sources += [ "$target_gen_dir/embedded.o" ]'))
 for arquivo in ("src/base/build_config.h", "src/base/macros.h", "src/sandbox/segmented-table.h",
                 "src/libsampler/sampler.h", "src/libsampler/sampler.cc"):
-    p = raiz / arquivo
+    p = caminho(arquivo)
     s = p.read_text()
     for a, d in (("defined(V8_OS_EMSCRIPTEN)", "defined(__wasm__)"),
                  ("defined(V8_TARGET_OS_EMSCRIPTEN)", "defined(V8_TARGET_ARCH_WASM)"),

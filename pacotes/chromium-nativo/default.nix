@@ -1,6 +1,6 @@
 # O ambiente para compilar o Chromium por etapas. Como no Firefox, a árvore é
 # grande demais para uma compilação do Nix que recomeça do zero a cada erro.
-{ pkgs, stdenv, mmap }:
+{ pkgs, stdenv, mmap, rust-toolchain }:
 let
   # __cxa_thread_atexit_impl(), que a musl não tem; a mesma do Firefox.
   fim-de-thread = stdenv.mkDerivation {
@@ -19,6 +19,8 @@ stdenv.mkDerivation {
   NIX_CFLAGS_COMPILE = "-I${mmap}/include";
   MMAP_ZINHO = "${mmap}/lib/libmmapzinho.a";
   FIM_DE_THREAD = "${fim-de-thread}/lib/libfim.a";
+  RUST_COMPILADOR = rust-toolchain.toolchain;
+  RUST_SYSROOT = rust-toolchain.sysroot;
   maxMemory = 4 * 1024 * 1024 * 1024;
   dontUnpack = true;
   installPhase = "touch $out";
