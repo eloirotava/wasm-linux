@@ -99,6 +99,14 @@
         inherit lowland x11 gtk xfce firefox-nativo;
       };
 
+      chromium-ambiente = escopo.callPackage ./pacotes/chromium-nativo {
+        inherit (firefox-navegador) mmap;
+      };
+      # O d8 já compilado vem de fora do Nix, em D8_PASTA (--impure).
+      d8 = pkgs.runCommand "d8" { } ''
+        install -Dm755 ${builtins.path { name = "d8-pasta"; path = builtins.getEnv "D8_PASTA"; }}/d8 $out/bin/d8
+      '';
+
       nano = pkgs.callPackage ./pacotes/nano.nix { inherit (escopo) stdenv ncurses; };
 
       # O que a máquina instala com `apk add`, além do repositório da Lowland.
@@ -251,6 +259,7 @@
           ;
         kernel = escopo.linux;
         firefox-ambiente = firefox-navegador.ambiente;
+        inherit chromium-ambiente;
         # O Firefox já convertido vem de fora do Nix, em FIREFOX_PASTA (--impure).
         firefox-disco = escopo.mkImage {
           name = "firefox-disco";
@@ -325,6 +334,15 @@
           contents = [
             escopo.busybox
             spidermonkey
+          ];
+          cpus = 4;
+        };
+        d8 = escopo.vm-test.installedTest {
+          name = "caixas-d8";
+          init = ./testes/d8.sh;
+          contents = [
+            escopo.busybox
+            d8
           ];
           cpus = 4;
         };

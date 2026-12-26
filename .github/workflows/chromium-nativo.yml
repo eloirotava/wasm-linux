@@ -3,7 +3,7 @@ name: chromium-nativo
 on:
   push:
     branches: ['**']
-    paths: ['pacotes/chromium-nativo/**', '.github/workflows/chromium-nativo.yml']
+    paths: ['pacotes/chromium-nativo/**', 'testes/d8.sh', '.github/workflows/chromium-nativo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,12 +34,29 @@ jobs:
       - name: Baixar
         shell: bash
         run: bash pacotes/chromium-nativo/v8.sh baixar 2>&1 | tee /tmp/baixar.log | tail -80
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-nada
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
       - name: Compilar
         shell: bash
-        run: bash pacotes/chromium-nativo/v8.sh compilar 2>&1 | tee /tmp/compilar.log | tail -60 | cut -c1-600
-      - name: Testar no Node
+        run: |
+          nix build --no-write-lock-file .#chromium-ambiente.inputDerivation -o /tmp/entradas
+          nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium-nativo/v8.sh maquina 2>&1 | tee /tmp/compilar.log | tail -60 | cut -c1-600
+      - name: Testar na máquina
         shell: bash
-        run: bash pacotes/chromium-nativo/v8.sh testar 2>&1 | tee /tmp/testar.log
+        run: |
+          D8_PASTA=/tmp/d8 nix build -L --impure --no-write-lock-file .#checks.x86_64-linux.d8 2>&1 | tee /tmp/testar.log | tail -80 | cut -c1-400
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d8
+          path: /tmp/d8
       - if: always()
         run: |
           sccache --show-stats || true
