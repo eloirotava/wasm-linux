@@ -44,6 +44,10 @@ gcc_toolchain("maquina") {
 }
 '''.replace("llvm-ar", os.environ["AR"]).replace("llvm-nm", os.environ["NM"]))
 
+# As bibliotecas do clang do Google; o nosso compilador já traz as dele.
+trocar("build/config/clang/BUILD.gn", ("!defined(invoker.libname) || is_wasm",
+                                       '!defined(invoker.libname) || current_cpu == "wasm"'))
+
 # "É wasm" quer dizer duas coisas no fork: o processador e o Emscripten.
 trocar("gni/v8.gni", ('if (is_wasm) {\n  v8_executable_suffix = ".cjs"',
                       'if (v8_current_cpu == "wasm") {\n  v8_executable_suffix = ".cjs"'))

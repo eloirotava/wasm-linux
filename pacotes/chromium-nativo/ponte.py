@@ -15,7 +15,7 @@ fora_inicio = (
     "-gsplit", "-ggnu", "-gsimple", "-m64", "-m32", "-msse", "-march", "-mcpu",
     "-fcf-protection", "-fno-auto-", "-ffile-compilation", "-fwasm-exceptions",
     "-fcomplete-member", "-W", "-fno-math-errno-", "-no-canonical", "-ftrivial-auto",
-    "-fstack-clash", "-fmodules", "-fmodule", "-pie", "-rdynamic", "-static-",
+    "-fstack-clash", "-fmodules", "-fmodule", "-pie", "-rdynamic", "-static-", "-latomic",
 )
 sai, i = [], 0
 while i < len(args):
