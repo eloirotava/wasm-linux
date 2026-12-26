@@ -62,7 +62,7 @@ configurar)
     echo "rust_sysroot_absolute = \"$base/rust\""
     echo "rustc_version = \"$("$base/rust/bin/rustc" --version | tr -dc 'a-z0-9')\""
   } > out/maquina/args.gn
-  buildtools/linux64/gn gen out/maquina
+  buildtools/linux64/gn gen out/maquina --root-target=//content/shell:content_shell
   ninja -C out/maquina -n content_shell | tail -1
   ;;
 compilar)
