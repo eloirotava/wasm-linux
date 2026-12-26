@@ -94,18 +94,28 @@ for o in sys.stdin.read().split():
     wc -l < /tmp/alvos
   fi
   # Para antes do limite do servidor, para o cache ser guardado.
-  erro=0; timeout -s INT "$(cat "$aqui/limite")" xargs -s 2000000 -a /tmp/alvos ninja -C out/maquina -k 0 || erro=$?
+  erro=0; timeout -s INT "$(cat "$aqui/limite")" xargs -s 2000000 -a /tmp/alvos ninja -d keeprsp -C out/maquina -k 0 || erro=$?
   # Espera o sccache parar de gravar e deixa no cache só o que esta rodada usou.
   sccache --show-stats; sccache --stop-server > /dev/null || true
   for _ in $(seq 60); do pgrep -x sccache > /dev/null || break; sleep 2; done
   if [ "$2" = tudo ]; then  # os outros já guardaram a parte deles
-    touch /tmp/fim-ligar; sleep 1
-    [ ! -f /tmp/do-ligar ] || xargs -r -a /tmp/do-ligar touch -c
-    find "$SCCACHE_DIR" -type f ! -newerBm /tmp/inicio ! -newer /tmp/fim-ligar -delete
+    find "$SCCACHE_DIR" -type f > /tmp/depois
+    sort -u /tmp/das-partes > /tmp/partes.ord
+    comm -12 /tmp/partes.ord <(sort -u /tmp/depois) | xargs -r rm -f
   else
     find "$SCCACHE_DIR" -type f ! -newer /tmp/inicio -delete
   fi
   du -sh "$SCCACHE_DIR"
+  if [ "$2" = tudo ]; then
+    # Tudo o que a ligação lê, para religar.yml repetir só esse passo.
+    cd out/maquina
+    ninja -t commands content_shell | tail -1 > comando-de-ligar
+    { echo comando-de-ligar; echo content_shell.rsp; find obj prebuilt_rustc_sysroot gen -name '*.o' -o -name '*.a' -o -name '*.rlib'
+      find . -maxdepth 1 -name '*.pak' -o -maxdepth 1 -name '*.dat' -o -maxdepth 1 -name '*.bin'; ls -d test_fonts 2>/dev/null || true
+    } > /tmp/pacote
+    tar -cf - -T /tmp/pacote -C "$PWD/../.." build/toolchain/maquina build/toolchain/gcc_link_wrapper.py build/toolchain/wrapper_utils.py | zstd -T0 -6 -q -o /tmp/objetos.tar.zst
+    ls -la /tmp/objetos.tar.zst; cd ../..
+  fi
   exit $erro
   ;;
 esac

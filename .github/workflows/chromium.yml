@@ -84,12 +84,6 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: /home/runner/sccache
-          key: cr-ligar-${{ github.run_id }}
-          restore-keys: cr-ligar-
-      - run: mkdir -p ~/sccache; find ~/sccache -type f > /tmp/do-ligar; wc -l < /tmp/do-ligar
-      - uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/sccache
           key: cr-p0-${{ github.run_id }}
           restore-keys: cr-p0-
       - uses: actions/cache/restore@v4
@@ -137,6 +131,12 @@ jobs:
           path: /home/runner/sccache
           key: cr-p9-${{ github.run_id }}
           restore-keys: cr-p9-
+      - run: mkdir -p ~/sccache; find ~/sccache -type f > /tmp/das-partes; wc -l < /tmp/das-partes
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sccache
+          key: cr-ligar-${{ github.run_id }}
+          restore-keys: cr-ligar-
       - *sccache
       - *baixar
       - *nix
@@ -157,6 +157,13 @@ jobs:
         with:
           name: registro-ligar
           path: /tmp/*.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: objetos
+          path: /tmp/objetos.tar.zst
+          compression-level: 0
+          retention-days: 10
       - uses: actions/upload-artifact@v4
         with:
           name: content_shell
