@@ -28,15 +28,19 @@ baixar)
   python3 tools/rust/update_rust.py
   gn=$(sed -n "s/.*'gn_version': '\(.*\)'.*/\1/p" DEPS)
   echo "gn/gn/linux-amd64 $gn" | cipd ensure -root buildtools/linux64 -ensure-file -
-  mkdir -p third_party/cpython3/host/bin third_party/node/linux/node-linux-x64
+  mkdir -p third_party/cpython3/host/bin
   ln -sf "$(command -v python3)" third_party/cpython3/host/bin/python3
-  no=$(python3 - <<'P'
+  # Pacotes que o DEPS busca no Google, pasta por pasta
+  python3 - <<'P' > /tmp/gcs.txt
 import re
 s = open("DEPS").read()
-print(re.search(r"'src/third_party/node/linux': \{.*?'object_name': '([^']+)'", s, re.S)[1])
+for pasta in ("third_party/node/linux", "third_party/test_fonts/test_fonts"):
+    d = re.search(r"'src/" + pasta + r"': \{.*?'bucket': '([^']+)'.*?'object_name': '([^']+)'", s, re.S)
+    print(pasta, f"https://storage.googleapis.com/{d[1]}/{d[2]}")
 P
-)
-  curl -sfL "https://storage.googleapis.com/chromium-nodejs/$no" | tar -xz -C third_party/node/linux
+  while read -r pasta url; do
+    mkdir -p "$pasta"; curl -sfL "$url" | tar -xz -C "$pasta"
+  done < /tmp/gcs.txt
   third_party/node/linux/node-linux-x64/bin/node --version
   git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git third_party/emsdk-nosso
   (cd third_party/emsdk-nosso && ./emsdk install "$EMSDK" && ./emsdk activate "$EMSDK")
@@ -63,6 +67,10 @@ configurar)
     echo "rustc_version = \"$("$base/rust/bin/rustc" --version | tr -dc 'a-z0-9')\""
   } > out/maquina/args.gn
   buildtools/linux64/gn gen out/maquina --root-target=//content/shell:content_shell
+  # O que o pacote enxuto não traz: lista tudo e deixa um arquivo vazio no lugar.
+  while falta=$(ninja -C out/maquina -n content_shell 2>&1 | sed -n "s/^ninja: error: '\([^']*\)', needed by .* missing and no known rule.*/\1/p"); [ -n "$falta" ]; do
+    echo "FALTA $falta"; mkdir -p "out/maquina/$(dirname "$falta")"; : > "out/maquina/$falta"
+  done
   ninja -C out/maquina -n content_shell | tail -1
   ;;
 compilar)
