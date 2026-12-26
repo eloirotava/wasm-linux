@@ -201,3 +201,35 @@ trocar("third_party/webrtc/rtc_base/platform_thread_types.cc",
        ("#include <linux/prctl.h>\n", "#if !defined(__wasm__)  // Na musl, sys/prctl.h já traz tudo.\n#include <linux/prctl.h>\n#endif\n"))
 # Dados só de leitura numa seção ELF própria: o wasm não tem nem uma coisa nem outra.
 trocar("base/BUILD.gn", ("protected_memory_enabled = !is_component_build &&", 'protected_memory_enabled = current_cpu != "wasm" && !is_component_build &&'))
+
+# ---- Segunda rodada inteira ----
+# O wasm não dá acesso ao endereço de quem chamou.
+trocar("base/location.cc", ("#if defined(COMPILER_MSVC)\n#define RETURN_ADDRESS()",
+                           "#if defined(__wasm__)\n#define RETURN_ADDRESS() nullptr\n#elif defined(COMPILER_MSVC)\n#define RETURN_ADDRESS()"))
+# intptr_t é "long" no wasm, e as operações atômicas querem "int".
+trocar("base/memory/discardable_shared_memory.cc",
+       ("typedef intptr_t AtomicType;\ntypedef uintptr_t UAtomicType;",
+        "#if defined(__wasm__)\ntypedef int32_t AtomicType;\ntypedef uint32_t UAtomicType;\n#ifndef MADV_REMOVE\n#define MADV_REMOVE 9\n#endif\n"
+        "#else\ntypedef intptr_t AtomicType;\ntypedef uintptr_t UAtomicType;\n#endif"))
+trocar("base/trace_event/malloc_dump_provider.cc",
+       ("  struct mallinfo info = mallinfo();\n",
+        "#if defined(__wasm__)  // A musl não tem mallinfo().\n  struct { size_t arena = 0, hblkhd = 0, uordblks = 0; } info;\n"
+        "#else\n  struct mallinfo info = mallinfo();\n#endif\n"))
+# Sem mincore(): toda página do wasm está sempre na memória.
+trocar("base/trace_event/process_memory_dump.cc",
+       ("      result =\n#if BUILDFLAG(IS_AIX)\n",
+        "      result =\n#if defined(__wasm__)\n          (memset(vec.data(), 1, page_count), 0);\n#elif BUILDFLAG(IS_AIX)\n"),
+       ('#include "base/trace_event/process_memory_dump.h"\n',
+        '#include "base/trace_event/process_memory_dump.h"\n\n#include <string.h>\n'))
+trocar("net/cookies/cookie_util.cc", ("  std::string::const_iterator ", "  std::string_view::const_iterator "))
+trocar("gpu/command_buffer/service/shared_image/ozone_image_backing_factory.cc",
+       ("                               vulkan_context_provider\n"
+        "                                   ? vulkan_context_provider->GetDeviceQueue()\n"
+        "                                   : nullptr,\n", "                               nullptr,  // sem Vulkan\n"))
+trocar("third_party/blink/renderer/core/clipboard/data_object_item.h",
+       ("  absl::uint128            // Only valid", "  Solto<absl::uint128>     // Only valid"),
+       ("namespace blink {\n", '#include "third_party/blink/renderer/platform/heap/solto.h"\n\nnamespace blink {\n'))
+trocar("third_party/blink/renderer/core/editing/commands/clipboard_commands.cc",
+       ("    std::optional<absl::uint128> sequence_number = 0;",
+        "    Solto<std::optional<absl::uint128>> sequence_number =\n        std::optional<absl::uint128>(0);"),
+       ("namespace blink {\n", '#include "third_party/blink/renderer/platform/heap/solto.h"\n\nnamespace blink {\n'))
