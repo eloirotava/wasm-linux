@@ -180,3 +180,9 @@ int posix_madvise(void *p, size_t n, int modo) { (void)p; (void)n; (void)modo; r
 int mprotect(void *p, size_t n, int prot) { (void)p; (void)n; (void)prot; return 0; }
 int mlock(const void *p, size_t n) { (void)p; (void)n; return 0; }
 int munlock(const void *p, size_t n) { (void)p; (void)n; return 0; }
+/* Sem tradução de endereços, a mesma memória não aparece em dois lugares. */
+void *mremap(void *p, size_t velho, size_t novo, int modo, ...) {
+  (void)p; (void)velho; (void)novo; (void)modo;
+  errno = ENOSYS;
+  return MAP_FAILED;
+}

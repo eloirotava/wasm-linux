@@ -44,10 +44,14 @@ extern "C" {
 #define MADV_HUGEPAGE 14
 #define MADV_NOHUGEPAGE 15
 #define MADV_DONTDUMP 16
+#define MADV_DODUMP 17
+#define MREMAP_MAYMOVE 1
+#define MREMAP_FIXED 2
 #define MFD_CLOEXEC 0x0001U
 #define MFD_ALLOW_SEALING 0x0002U
 void* mmap(void*, size_t, int, int, int, off_t);
 int munmap(void*, size_t);
+void* mremap(void*, size_t, size_t, int, ...);
 int mprotect(void*, size_t, int);
 int msync(void*, size_t, int);
 int madvise(void*, size_t, int);

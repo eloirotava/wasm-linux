@@ -86,16 +86,20 @@ static size_t emscripten_get_heap_max() { return 0xffff0000u; }
 #endif
 '''))
 
-# A musl daqui não tem mremap().
-trocar("src/base/platform/platform-linux.cc", ("#undef MAP_TYPE\n", '''#undef MAP_TYPE
-#if defined(__wasm__)
-#ifndef MREMAP_MAYMOVE
-#define MREMAP_MAYMOVE 1
-#define MREMAP_FIXED 2
-#endif
-static void* mremap(void*, size_t, size_t, int, ...) {
-  errno = ENOSYS;
-  return MAP_FAILED;
-}
-#endif
-'''))
+# O endereço sugerido ao mmap() não serve para nada aqui, e a página é sempre de
+# 64 KB, a do wasm: é a conta que o nosso mmap() faz.
+trocar("src/base/platform/platform-posix.cc",
+       ("#if V8_OS_EMSCRIPTEN\n  return nullptr;", "#if defined(__wasm__)\n  return nullptr;"),
+       ("  static size_t page_size = static_cast<size_t>(sysconf(_SC_PAGESIZE));\n",
+        "#if defined(__wasm__)\n  static size_t page_size = 65536;\n#else\n"
+        "  static size_t page_size = static_cast<size_t>(sysconf(_SC_PAGESIZE));\n#endif\n"))
+
+# Não há fork(): o os.system() do d8 passa a dar erro.
+trocar("src/d8/d8-posix.cc", ("  pid_t pid = fork();\n", "  pid_t pid = -1;\n  errno = ENOSYS;\n"))
+
+# Abseil: mmap() pela biblioteca, e nada de registradores.
+trocar("third_party/abseil-cpp/absl/base/internal/direct_mmap.h",
+       ("#ifdef __linux__\n", "#if defined(__linux__) && !defined(__wasm__)\n"))
+trocar("third_party/abseil-cpp/absl/debugging/internal/examine_stack.cc",
+       ('#else\n#error "Undefined Architecture."', '#elif defined(__wasm__)\n    return nullptr;\n'
+        '#else\n#error "Undefined Architecture."'))
