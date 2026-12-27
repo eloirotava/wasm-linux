@@ -18,7 +18,6 @@ if [ -n "$icu" ] && [ "$(stat -c %s "$icu")" -lt 5000000 ]; then
   printf '__attribute__((aligned(16))) const unsigned char %s[] = {\n#embed "/tmp/icudtl.dat"\n};\n' "$nome" > /tmp/icu.c
   "$CC" -std=c23 -O2 -w -matomics -mbulk-memory -c /tmp/icu.c -o "$icu"; ls -l "$icu"
 fi
-find obj -name '*.o' -print0 -o -name '*.a' -print0 | xargs -0 -n 4000 -P 4 python3 "$aqui/soltar_tipos.py"
 # Sem o gcc_link_wrapper.py do Chromium, que pede outros scripts da árvore.
 sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
