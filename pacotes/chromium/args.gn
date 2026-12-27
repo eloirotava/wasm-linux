@@ -56,6 +56,7 @@ use_crash_key_stubs = true
 ozone_auto_platforms = false
 ozone_platform = "headless"
 ozone_platform_headless = true
+ozone_platform_x11 = true
 enable_vulkan = false
 enable_vr = false
 enable_openxr = false

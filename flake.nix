@@ -101,6 +101,7 @@
 
       chromium-ambiente = escopo.callPackage ./pacotes/chromium-nativo {
         inherit (firefox-navegador) mmap;
+        inherit x11;
       };
       chromium = pkgs.runCommand "chromium" { } ''
         mkdir -p $out/usr/lib

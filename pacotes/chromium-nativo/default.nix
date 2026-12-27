@@ -1,6 +1,6 @@
 # O ambiente para compilar o Chromium por etapas. Como no Firefox, a árvore é
 # grande demais para uma compilação do Nix que recomeça do zero a cada erro.
-{ pkgs, stdenv, mmap, rust-toolchain }:
+{ pkgs, stdenv, mmap, rust-toolchain, x11 }:
 let
   # __cxa_thread_atexit_impl(), que a musl não tem; a mesma do Firefox.
   fim-de-thread = stdenv.mkDerivation {
@@ -17,7 +17,9 @@ in
 stdenv.mkDerivation {
   name = "chromium-ambiente";
   nativeBuildInputs = [ pkgs.binaryen ];
-  NIX_CFLAGS_COMPILE = "-I${mmap}/include -I${./compat/include}";
+  NIX_CFLAGS_COMPILE = "-I${mmap}/include -I${./compat/include} -idirafter ${x11.libxcb}/include";
+  # A janela: o Chromium fala com o X11 pela libxcb.
+  X11_LIGAR = "-L${x11.libxcb}/lib -L${x11.libxau}/lib -L${x11.libxdmcp}/lib -lxcb -lXau -lXdmcp";
   MMAP_ZINHO = "${mmap}/lib/libmmapzinho.a";
   FIM_DE_THREAD = "${fim-de-thread}/lib/libfim.a";
   RUST_COMPILADOR = rust-toolchain.toolchain;

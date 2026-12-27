@@ -280,3 +280,34 @@ trocar("net/BUILD.gn",
 # Para wasm o ICU pega os do Flutter (865 KB), sem formatos de data.
 trocar("third_party/icu/BUILD.gn",
        ('} else if (current_cpu == "wasm") {\n  data_dir = "flutter"', '} else if (is_wasm) {\n  data_dir = "flutter"'))
+
+# ---- Janela no X11 ----
+# gbm são buffers da placa de vídeo, que a máquina não tem: só o cabeçalho.
+trocar("third_party/minigbm/BUILD.gn",
+       ('  pkg_config("libgbm") {\n    packages = [ "gbm" ]\n  }', '  config("libgbm") {\n    include_dirs = [ "src" ]\n  }'))
+# Sem D-Bus o portal de arquivos nunca está disponível, caso que o código já prevê.
+trocar("ui/ozone/platform/x11/BUILD.gn", ('      "//components/dbus",\n', ""))
+trocar("ui/base/clipboard/BUILD.gn",
+       ('if (is_linux && use_dbus) {\n  source_set("clipboard_util_linux")', 'if (is_linux) {\n  source_set("clipboard_util_linux")'),
+       ('      "//base",\n      "//components/dbus",\n      "//net",', '      "//base",\n      "//net",'))
+trocar("ui/base/clipboard/clipboard_util_linux.cc",
+       ('#include "components/dbus/xdg/file_transfer_portal.h"\n', '#include "base/functional/callback.h"\n'),
+       ("namespace ui::clipboard_util {\n", """namespace dbus_xdg {
+struct FileTransferPortal {
+  static void IsAvailable(base::OnceCallback<void(bool)> f) {
+    std::move(f).Run(false);
+  }
+  static void RegisterFiles(std::vector<std::string>,
+                            base::OnceCallback<void(std::string)> f) {
+    std::move(f).Run("");
+  }
+  static void RetrieveFiles(
+      std::string,
+      base::OnceCallback<void(std::vector<std::string>)> f) {
+    std::move(f).Run({});
+  }
+};
+}  // namespace dbus_xdg
+
+namespace ui::clipboard_util {
+"""))

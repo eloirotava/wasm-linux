@@ -82,6 +82,8 @@ compilar)
   # compilar tudo, ou compilar N: só a parte N dos arquivos, de 0 a 9. A 0 leva o
   # V8 inteiro; as outras dividem o resto pelo nome, para cada uma ter seu cache.
   touch /tmp/inicio
+  # Antes do ninja: com o servidor cheio, ele pode não subir em tempo.
+  for _ in 1 2 3 4 5; do sccache --start-server > /dev/null 2>&1 && break; sccache --show-stats > /dev/null 2>&1 && break; sleep 5; done
   if [ "$2" = tudo ]; then
     echo content_shell > /tmp/alvos
   else
