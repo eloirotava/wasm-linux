@@ -10,6 +10,12 @@ jobs:
   ligar:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        ponteiros: [nao, sim]
+    env:
+      PONTEIROS: ${{ matrix.ponteiros }}
     steps:
       - uses: actions/checkout@v6
       - run: |
@@ -65,12 +71,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: registro-ligar
+          name: registro-ligar-${{ matrix.ponteiros }}
           path: |
             /tmp/*.log
             /tmp/foto.*
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: chromium
+          name: chromium-${{ matrix.ponteiros }}
           path: /tmp/chromium
