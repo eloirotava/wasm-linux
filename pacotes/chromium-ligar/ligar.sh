@@ -8,6 +8,7 @@ cd "$src/out/maquina"
 zstd -dc "$1" | tar -x
 rm -rf "$src/build"; mv build "$src/build"
 ln -sfn "$(command -v python3)" "$src/third_party/cpython3/host/bin/python3"
+export LIGAR_MAIS="-Wl,--wrap=_ZNK5blink26TransformPaintPropertyNode17GetTransformCacheEv"
 export AR=$(command -v "$AR") MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$aqui/../chromium-nativo/ligacao.sh"
 . "$aqui/falta.sh"
 # PROVISÓRIO, até uma completa com o conserto do ICU: os dados de idioma inteiros.
