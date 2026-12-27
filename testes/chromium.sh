@@ -21,9 +21,19 @@ degrau() {
   return $fim
 }
 SO="--single-process --no-sandbox --no-zygote --disable-gpu --ozone-platform=headless --headless --enable-logging=stderr --data-path=/tmp/perfil"
+# Aos 80 s, se ainda estiver vivo: o que cada thread está fazendo.
+retrato() {
+  sleep 80
+  for p in $(pidof content_shell); do
+    for t in /proc/$p/task/*; do
+      echo "THREAD $1 $(cat $t/comm) $(sed -n 's/^State:[[:space:]]*//p' $t/status) wchan=$(cat $t/wchan 2>/dev/null) $(cut -d' ' -f14,15 $t/stat)"
+    done
+  done
+}
 tenta() {
   nome=$1; shift
-  degrau $nome 150 "$@" >/tmp/$nome 2>&1 </dev/null
+  retrato $nome &
+  degrau $nome 100 "$@" >/tmp/$nome 2>&1 </dev/null
   head -c 5000 /tmp/$nome; echo; echo "... fim de $nome:"; tail -c 2500 /tmp/$nome
 }
 tenta janela $P $SO file:///tmp/pagina.html
