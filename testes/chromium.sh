@@ -45,6 +45,7 @@ abre http $P $SO http://127.0.0.1:8000/pagina.html
 # arquivo, e testes/foto.py monta a imagem fora da máquina.
 echo "=== x11"
 export DISPLAY=:0 XLOCALEDIR=/share/X11/locale
+tar -xzf /x11.tar.gz -C /
 mkdir -p /tmp/.X11-unix; mkfifo /tmp/entrada
 Xvfb :0 -screen 0 1000x700x24 -ac -nolisten tcp -noreset -dumbSched </tmp/entrada >/tmp/tela 2>/tmp/xvfb.err &
 exec 9>/tmp/entrada

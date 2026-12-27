@@ -298,12 +298,10 @@
           packages = [
             escopo.busybox
             x11.dados
-            x11.xvfb
-            x11.xkbcomp
-            x11.icewm
             chromium
           ];
           files = {
+            "/x11.tar.gz".source = x11.arquivo;
             "/init" = {
               source = ./testes/chromium.sh;
               mode = "0755";
