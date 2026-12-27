@@ -275,3 +275,8 @@ trocar("net/cert/internal/system_trust_store.cc",
         "#elif BUILDFLAG(USE_NSS_CERTS)\n\nstd::unique_ptr"))
 trocar("net/BUILD.gn",
        ('    "cert/test_root_certs.cc",\n', '    "cert/test_root_certs.cc",\n    "cert/test_root_certs_builtin.cc",\n'))
+
+# ---- Dados de idioma ----
+# Para wasm o ICU pega os do Flutter (865 KB), sem formatos de data.
+trocar("third_party/icu/BUILD.gn",
+       ('} else if (current_cpu == "wasm") {\n  data_dir = "flutter"', '} else if (is_wasm) {\n  data_dir = "flutter"'))

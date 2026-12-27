@@ -109,4 +109,6 @@ v8_enable_temporal_support = false
 v8_enable_pointer_compression = false
 v8_enable_sandbox = false
 cppgc_enable_caged_heap = false
+# No wasm o ligador guarda todos os 166 mil tipos, e o índice vai até 16383.
+cppgc_enable_object_section_gcinfo = false
 v8_use_external_startup_data = false

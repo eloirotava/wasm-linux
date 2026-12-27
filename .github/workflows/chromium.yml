@@ -161,7 +161,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: objetos
-          path: /tmp/objetos.tar.zst
+          path: /tmp/*.tar.zst
           compression-level: 0
           retention-days: 10
       - uses: actions/upload-artifact@v4

@@ -116,7 +116,11 @@ for o in sys.stdin.read().split():
       find . -maxdepth 1 -name '*.pak' -o -maxdepth 1 -name '*.dat' -o -maxdepth 1 -name '*.bin'; ls -d test_fonts 2>/dev/null || true
     } > /tmp/pacote
     tar -cf - -T /tmp/pacote -C "$PWD/../.." build/toolchain/maquina build/toolchain/gcc_link_wrapper.py build/toolchain/wrapper_utils.py | zstd -T0 -6 -q -o /tmp/objetos.tar.zst
-    ls -la /tmp/objetos.tar.zst; cd ../..
+    # Para recompilar um arquivo só: os cabeçalhos gerados e os comandos.
+    find gen -name '*.h' -o -name '*.inc' -o -name '*.ipp' -o -name '*.modulemap' > /tmp/cabecalhos
+    ninja -t commands content_shell | grep -- ' -c ' | grep maquina/maq- > comandos-de-compilar
+    { echo comandos-de-compilar; cat /tmp/cabecalhos; } | tar -cf - -T - | zstd -T0 -9 -q -o /tmp/cabecalhos.tar.zst
+    ls -la /tmp/*.tar.zst; cd ../..
   fi
   exit $erro
   ;;

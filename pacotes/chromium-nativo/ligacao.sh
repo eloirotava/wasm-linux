@@ -7,4 +7,5 @@ while [ "$n" -gt 0 ]; do
   a=$1; shift; n=$((n - 1))
   case $a in -luuid) ;; *) set -- "$@" "$a" ;; esac
 done
-exec "$MAQ_CXX_REAL" "$@" $FALTA_OBJETOS
+# Os nossos vêm primeiro: quando o Chromium define a mesma função, vale a nossa.
+exec "$MAQ_CXX_REAL" $FALTA_OBJETOS "$@" -Wl,--allow-multiple-definition
