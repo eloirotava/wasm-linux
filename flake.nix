@@ -291,6 +291,31 @@
           format = "ext4";
           size = "1G";
         };
+        # O Chromium já ligado vem de fora do Nix, em CHROMIUM_PASTA (--impure).
+        chromium-disco = escopo.mkImage {
+          name = "chromium-disco";
+          packages = [
+            escopo.busybox
+            x11.dados
+            chromium
+          ];
+          files = {
+            "/init" = {
+              source = ./testes/chromium.sh;
+              mode = "0755";
+            };
+            "/vm-test-setup-dev-fd" = {
+              source = "${lowland}/distro/build-support/vm-test/setup-dev-fd.sh";
+              mode = "0755";
+            };
+            "/vm-test-init" = {
+              source = "${escopo.vm-test.testInit}/bin/vm-test-init";
+              mode = "0755";
+            };
+          };
+          format = "ext4";
+          size = "1G";
+        };
         firefox-repositorio = apk.mkRepository {
           name = "firefox";
           packages = { inherit gtk-dados firefox-pronto; };
@@ -339,15 +364,6 @@
           contents = [
             escopo.busybox
             spidermonkey
-          ];
-          cpus = 4;
-        };
-        chromium = escopo.vm-test.installedTest {
-          name = "caixas-chromium";
-          init = ./testes/chromium.sh;
-          contents = [
-            escopo.busybox
-            chromium
           ];
           cpus = 4;
         };

@@ -21,6 +21,8 @@ jobs:
           path: /tmp/objetos
           run-id: ${{ env.rodada }}
           github-token: ${{ github.token }}
+      - run: |
+          sudo swapoff -a; sudo fallocate -l 30G /mnt/troca; sudo chmod 600 /mnt/troca; sudo mkswap /mnt/troca; sudo swapon /mnt/troca; free -g
       - uses: nixbuild/nix-quick-install-action@v35
         with:
           nix_conf: accept-flake-config = true
@@ -30,6 +32,11 @@ jobs:
           key: kernel-nada
           restore-keys: kernel-
       - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/dados
+          key: ff-dados-x11-1
+      - run: "[ ! -d /tmp/dados ] || nix copy --all --no-check-sigs --from file:///tmp/dados"
       - name: Ligar
         shell: bash
         run: |
@@ -40,7 +47,11 @@ jobs:
           mkdir -p /tmp/chromium; cd ~/cr/src/out/maquina; cp content_shell /tmp/chromium/
           cp *.pak *.dat *.bin /tmp/chromium/ || true
           ls -la /tmp/chromium; cd "$GITHUB_WORKSPACE"
-          CHROMIUM_PASTA=/tmp/chromium timeout 1800 nix build -L --impure --no-write-lock-file .#checks.x86_64-linux.chromium 2>&1 | tee /tmp/testar.log | tail -120 | cut -c1-400
+          export CHROMIUM_PASTA=/tmp/chromium
+          { nix build -L --impure --no-write-lock-file .#chromium-disco -o /tmp/disco && nix build -L --impure --no-write-lock-file .#firefox-bancada -o /tmp/bancada; } > /tmp/disco.log 2>&1 || { tail -40 /tmp/disco.log | cut -c1-300; exit 1; }
+          cp -L /tmp/disco /tmp/disco.img; chmod u+w /tmp/disco.img
+          timeout 1500 /tmp/bancada/node/bin/node --max-old-space-size=8192 /tmp/bancada/runner/run-test.ts --cpus 4 --timeout 1200 \
+            /tmp/bancada/machine/dist/machine/index.js /tmp/bancada/initramfs /tmp/disco.img 2>&1 | tee /tmp/testar.log | tail -120 | cut -c1-400
       - if: always()
         uses: actions/upload-artifact@v4
         with:
