@@ -11,3 +11,14 @@ class SharedMemoryTracker {
 void SharedMemoryTracker::IncrementMemoryUsage(const SharedMemoryMapping&) {}
 void SharedMemoryTracker::DecrementMemoryUsage(const SharedMemoryMapping&) {}
 }  // namespace base
+
+// O Chromium reserva memória em páginas de 4 KB e a confere em páginas do sistema,
+// que em wasm têm 64 KB: qualquer objeto grande derrubava o programa. As duas iguais.
+namespace gin {
+class PageAllocator {
+  unsigned long AllocatePageSize();
+};
+unsigned long PageAllocator::AllocatePageSize() {
+  return 65536;
+}
+}  // namespace gin
