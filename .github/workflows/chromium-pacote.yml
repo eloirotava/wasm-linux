@@ -37,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$(cat pacotes/chromium-pacote/rodada)" -n chromium -D /tmp/chromium
+          gh run download "$(cat pacotes/chromium-pacote/rodada)" -n chromium-nao -D /tmp/chromium
           export CHROMIUM_PASTA=/tmp/chromium
           cp -rL "$(nix build -L --impure --no-write-lock-file .#chromium-repositorio --no-link --print-out-paths)" /tmp/repositorio
           ls -l /tmp/repositorio/wasm32

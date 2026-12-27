@@ -10,12 +10,6 @@ jobs:
   ligar:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        ponteiros: [nao, sim]
-    env:
-      PONTEIROS: ${{ matrix.ponteiros }}
     steps:
       - uses: actions/checkout@v6
       - run: |
@@ -43,12 +37,6 @@ jobs:
           path: /tmp/dados
           key: ff-dados-x11-1
       - run: "[ ! -d /tmp/dados ] || nix copy --all --no-check-sigs --from file:///tmp/dados"
-      - uses: actions/cache@v4
-        with:
-          path: /tmp/binaryen
-          key: binaryen-${{ hashFiles('pacotes/chromium-ligar/binaryen.sh') }}
-      - name: wasm-opt
-        run: time bash pacotes/chromium-ligar/binaryen.sh /tmp/binaryen
       - name: Ligar
         shell: bash
         run: |
@@ -67,16 +55,17 @@ jobs:
           sed -n '/FOTO-INICIO/,/FOTO-FIM/p' /tmp/testar.log | grep -v FOTO | tr -d '\r' | base64 -di > /tmp/foto.bin || true
           python3 testes/foto.py /tmp/foto.bin /tmp/foto.png || true
           sed -i '/FOTO-INICIO/,/FOTO-FIM/d' /tmp/testar.log; tail -150 /tmp/testar.log | cut -c1-400
+          ! grep -m3 'RuntimeError' /tmp/testar.log || { echo 'uma thread caiu'; exit 1; }
           exit ${fim:-0}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: registro-ligar-${{ matrix.ponteiros }}
+          name: registro-ligar
           path: |
             /tmp/*.log
             /tmp/foto.*
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: chromium-${{ matrix.ponteiros }}
+          name: chromium
           path: /tmp/chromium

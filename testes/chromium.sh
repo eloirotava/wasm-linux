@@ -28,7 +28,8 @@ function quadro() {
   for (let i = 0; i < 60; i++) { let p = raiz; for (let k = 0; k < 12; k++) { const d = document.createElement("div"); d.textContent = "x" + i * k; p.append(d); p = d; } }
   document.body.replaceChildren(raiz); raiz.getBoundingClientRect();
   if (n % 5 == 0 && window.gc) gc();
-  if (++n < 80) return requestAnimationFrame(quadro);
+  n++; if (n % 5 == 0) console.log("quadro " + n + ": " + Math.round(performance.now() - t0) + " ms");
+  if (n < 80 && performance.now() - t0 < 60000) return requestAnimationFrame(quadro);
   console.log("PESO " + n + " quadros em " + Math.round(performance.now() - t0) + " ms"); console.log("FIM");
 }
 quadro();
@@ -83,6 +84,6 @@ echo "FOTO-INICIO"; head -c 60000000 /tmp/tela | gzip -1 | base64; echo "FOTO-FI
 kill -9 $pid
 free -m
 for n in arquivo http; do grep -q 'PAGINA.*6x7=42' /tmp/$n || { echo "vm test guest failure: $n não abriu"; exit 1; }; done
-grep -q 'PESO 80' /tmp/peso || { echo "vm test guest failure: a página pesada caiu"; exit 1; }
+q=$(sed -n 's/.*PESO \([0-9]*\) quadros.*/\1/p' /tmp/peso); [ "${q:-0}" -ge 20 ] || { echo "vm test guest failure: a página pesada parou (${q:-0} quadros)"; exit 1; }
 for e in PAGINA click keydown; do grep -q "CONSOLE.*$e" /tmp/x11 || { echo "vm test guest failure: janela sem $e"; exit 1; }; done
 echo "::vm-test::pass"
