@@ -57,6 +57,9 @@ ozone_auto_platforms = false
 ozone_platform = "headless"
 ozone_platform_headless = true
 ozone_platform_x11 = true
+# O X11 é só para a janela: sem placa de vídeo nem captura de tela por ele.
+angle_use_x11 = false
+rtc_use_x11 = false
 enable_vulkan = false
 enable_vr = false
 enable_openxr = false

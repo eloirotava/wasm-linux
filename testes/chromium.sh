@@ -13,6 +13,7 @@ mkdir -p /tmp/www; cat >/tmp/www/pagina.html <<'H'
 p.textContent = navigator.userAgent + " | 6x7=" + 6 * 7;
 const g = c.getContext("2d"); g.fillStyle = "#fd0";
 for (let i = 0; i < 9; i++) g.fillRect(10 + i * 32, 110 - i * 11, 24, i * 11 + 4);
+for (const e of ["click", "keydown"]) addEventListener(e, (v) => { document.querySelector("h1").textContent = e + " ok"; console.log("EVENTO " + e + " " + (v.key || v.clientX)); });
 console.log("PAGINA " + location.protocol + " altura=" + p.offsetHeight + " " + p.textContent);
 fetch("dados.json").then((r) => r.json()).then((d) => console.log("FETCH " + d.ok), (e) => console.log("FETCH falhou " + e))
   .finally(() => console.log("FIM"));
@@ -40,16 +41,30 @@ abre() {
 echo "=== janela"
 abre arquivo $P $SO file:///tmp/www/pagina.html
 abre http $P $SO http://127.0.0.1:8000/pagina.html
-# A foto sai pelo modo de teste, que usa fontes ao lado do programa.
-D=/usr/lib/chromium; mkdir -p $D/etc/fonts $D/test_fonts; cp /usr/share/fonts/* $D/test_fonts/
-cat >$D/etc/fonts/fonts.conf <<'C'
-<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-<fontconfig><dir>/test_fonts</dir><dir>/usr/lib/chromium/test_fonts</dir><cachedir>/tmp/fc</cachedir></fontconfig>
-C
-echo "=== foto"
-timeout 120 $P $SO --run-web-tests "http://127.0.0.1:8000/pagina.html'0" >/tmp/foto.txt 2>/tmp/foto.err </dev/null; echo "saiu com $?"
-head -c 1500 /tmp/foto.err; grep -a '^Content\|^CONSOLE\|^#\|Layout' /tmp/foto.txt | head -40
-echo "FOTO-INICIO"; base64 /tmp/foto.txt; echo "FOTO-FIM"
+# A janela, no mesmo servidor X que a página usa. O que ele desenha vai para um
+# arquivo, e testes/foto.py monta a imagem fora da máquina.
+echo "=== x11"
+export DISPLAY=:0 XLOCALEDIR=/share/X11/locale
+mkdir -p /tmp/.X11-unix; mkfifo /tmp/entrada
+Xvfb :0 -screen 0 1000x700x24 -ac -nolisten tcp -noreset -dumbSched </tmp/entrada >/tmp/tela 2>/tmp/xvfb.err &
+exec 9>/tmp/entrada
+for i in $(seq 50); do [ -S /tmp/.X11-unix/X0 ] && break; sleep 0.2; done
+icewm >/tmp/icewm.err 2>&1 </dev/null &
+sleep 2
+$P --single-process --no-sandbox --no-zygote --disable-gpu --ozone-platform=x11 --enable-logging=stderr --data-path=/tmp/perfil-x \
+  http://127.0.0.1:8000/pagina.html >/tmp/x11 2>&1 </dev/null & pid=$!
+for i in $(seq 60); do grep -q 'CONSOLE.*"FIM"' /tmp/x11 && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
+echo "pronta em $i s"; sleep 4
+# mouse em 500,450; aperta e solta o botão 1; depois a tecla A
+printf '\001\000\364\001\302\001\000\000' >&9; sleep 1
+printf '\002\001\364\001\302\001\000\000\003\001\364\001\302\001\000\000' >&9; sleep 2
+printf '\004\046\000\000\000\000\000\000\005\046\000\000\000\000\000\000' >&9; sleep 3
+kill -0 $pid 2>/dev/null && echo "x11: de pé"
+head -c 7000 /tmp/x11; echo; echo "--- xvfb"; tail -5 /tmp/xvfb.err; echo "--- icewm"; tail -5 /tmp/icewm.err
+ls -l /tmp/tela
+echo "FOTO-INICIO"; head -c 60000000 /tmp/tela | gzip -1 | base64; echo "FOTO-FIM"
+kill -9 $pid
 free -m
 for n in arquivo http; do grep -q 'PAGINA.*6x7=42' /tmp/$n || { echo "vm test guest failure: $n não abriu"; exit 1; }; done
+for e in PAGINA click keydown; do grep -q "CONSOLE.*$e" /tmp/x11 || { echo "vm test guest failure: janela sem $e"; exit 1; }; done
 echo "::vm-test::pass"

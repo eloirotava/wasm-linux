@@ -53,11 +53,7 @@ jobs:
           timeout 1500 /tmp/bancada/node/bin/node --stack-trace-limit=60 --max-old-space-size=8192 /tmp/bancada/runner/run-test.ts --cpus 4 --timeout 1200 \
             /tmp/bancada/machine/dist/machine/index.js /tmp/bancada/initramfs /tmp/disco.img > /tmp/testar.log 2>&1 || fim=$?
           sed -n '/FOTO-INICIO/,/FOTO-FIM/p' /tmp/testar.log | grep -v FOTO | tr -d '\r' | base64 -di > /tmp/foto.bin || true
-          python3 - <<'P'
-          d = open("/tmp/foto.bin", "rb").read(); i = d.find(b"\x89PNG")
-          if i >= 0: open("/tmp/foto.png", "wb").write(d[i:d.rfind(b"IEND") + 8])
-          print("foto:", len(d), i)
-          P
+          python3 testes/foto.py /tmp/foto.bin /tmp/foto.png || true
           sed -i '/FOTO-INICIO/,/FOTO-FIM/d' /tmp/testar.log; tail -150 /tmp/testar.log | cut -c1-400
           exit ${fim:-0}
       - if: always()

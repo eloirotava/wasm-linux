@@ -311,3 +311,48 @@ struct FileTransferPortal {
 
 namespace ui::clipboard_util {
 """))
+# Vulkan e Dawn mudariam milhares de arquivos por causa de janelas que não usam.
+trocar("build_overrides/vulkan_headers.gni", ("vulkan_use_x11 = ozone_platform_x11", "vulkan_use_x11 = false"))
+trocar("third_party/dawn/scripts/dawn_features.gni", ("  dawn_use_x11 = ozone_platform_x11", "  dawn_use_x11 = false"))
+trocar("ui/ozone/platform/x11/native_pixmap_egl_x11_binding.cc", ("#include <GL/gl.h>\n", ""))
+# Sem placa de vídeo não há buffers dela.
+trocar("ui/gfx/linux/BUILD.gn",
+       ('      ":drm",\n      ":gbm",\n      "//base",\n      "//components/viz/common/resources:shared_image_format",\n      "//skia",\n      "//ui/gfx:buffer_types",',
+        '      "//base",\n      "//components/viz/common/resources:shared_image_format",\n      "//skia",\n      "//ui/gfx:buffer_types",'))
+trocar("ui/ozone/platform/x11/BUILD.gn", ('    "//ui/gfx/linux:gbm",\n', ""))
+(raiz / "ui/gfx/linux/gbm_support_x11.cc").write_text("""#include "ui/gfx/linux/gbm_support_x11.h"
+
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/linux/gbm_buffer.h"
+
+namespace ui {
+
+class GbmDevice {};
+
+GBMSupportX11* GBMSupportX11::GetInstance() {
+  static base::NoDestructor<GBMSupportX11> instance;
+  return instance.get();
+}
+
+GBMSupportX11::GBMSupportX11() = default;
+GBMSupportX11::~GBMSupportX11() = default;
+
+std::unique_ptr<GbmBuffer> GBMSupportX11::CreateBuffer(viz::SharedImageFormat,
+                                                       const gfx::Size&,
+                                                       gfx::BufferUsage) {
+  return nullptr;
+}
+
+bool GBMSupportX11::CanCreateBufferForFormat(viz::SharedImageFormat) {
+  return false;
+}
+
+std::unique_ptr<GbmBuffer> GBMSupportX11::CreateBufferFromHandle(
+    const gfx::Size&,
+    viz::SharedImageFormat,
+    gfx::NativePixmapHandle) {
+  return nullptr;
+}
+
+}  // namespace ui
+""")

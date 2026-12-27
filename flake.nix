@@ -298,6 +298,9 @@
           packages = [
             escopo.busybox
             x11.dados
+            x11.xvfb
+            x11.xkbcomp
+            x11.icewm
             chromium
           ];
           files = {
