@@ -22,6 +22,20 @@ fi
 sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
 ls -la content_shell
+# O coletor de lixo do Blink procura ponteiros na pilha, mas em wasm as variáveis
+# locais não ficam lá: objetos em uso eram liberados. Isto copia cada ponteiro para
+# a pilha antes das chamadas. A 134 é a primeira a cobrir a pilha de operandos.
+bin=/tmp/binaryen; mkdir -p $bin
+curl -sfL https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz | tar -xz -C $bin --strip-components=1
+recursos=
+for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd relaxed-simd multivalue \
+  nontrapping-float-to-int reference-types exception-handling extended-const \
+  call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
+mv content_shell sem_ponteiros
+time $bin/bin/wasm-opt --mvp-features $recursos -g --spill-pointers --simplify-locals-nostructure --vacuum --reorder-locals \
+  sem_ponteiros -o content_shell
+chmod 755 content_shell; rm sem_ponteiros
+ls -la content_shell
 python3 - <<'P'
 d = open("content_shell", "rb").read(); i = 8
 def leb(i):
