@@ -37,6 +37,12 @@ jobs:
           path: /tmp/dados
           key: ff-dados-x11-1
       - run: "[ ! -d /tmp/dados ] || nix copy --all --no-check-sigs --from file:///tmp/dados"
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/binaryen
+          key: binaryen-${{ hashFiles('pacotes/chromium-ligar/binaryen.sh') }}
+      - name: wasm-opt
+        run: time bash pacotes/chromium-ligar/binaryen.sh /tmp/binaryen
       - name: Ligar
         shell: bash
         run: |

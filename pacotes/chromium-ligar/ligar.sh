@@ -25,8 +25,7 @@ ls -la content_shell
 # O coletor de lixo do Blink procura ponteiros na pilha, mas em wasm as variáveis
 # locais não ficam lá: objetos em uso eram liberados. Isto copia cada ponteiro para
 # a pilha antes das chamadas. A 134 é a primeira a cobrir a pilha de operandos.
-bin=/tmp/binaryen; mkdir -p $bin
-curl -sfL https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz | tar -xz -C $bin --strip-components=1
+bin=/tmp/binaryen   # feito por binaryen.sh
 recursos=
 for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd relaxed-simd multivalue \
   nontrapping-float-to-int reference-types exception-handling extended-const \
