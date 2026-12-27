@@ -51,12 +51,22 @@ jobs:
           { nix build -L --impure --no-write-lock-file .#chromium-disco -o /tmp/disco && nix build -L --impure --no-write-lock-file .#firefox-bancada -o /tmp/bancada; } > /tmp/disco.log 2>&1 || { tail -40 /tmp/disco.log | cut -c1-300; exit 1; }
           cp -L /tmp/disco /tmp/disco.img; chmod u+w /tmp/disco.img
           timeout 1500 /tmp/bancada/node/bin/node --stack-trace-limit=60 --max-old-space-size=8192 /tmp/bancada/runner/run-test.ts --cpus 4 --timeout 1200 \
-            /tmp/bancada/machine/dist/machine/index.js /tmp/bancada/initramfs /tmp/disco.img 2>&1 | tee /tmp/testar.log | tail -120 | cut -c1-400
+            /tmp/bancada/machine/dist/machine/index.js /tmp/bancada/initramfs /tmp/disco.img > /tmp/testar.log 2>&1 || fim=$?
+          sed -n '/FOTO-INICIO/,/FOTO-FIM/p' /tmp/testar.log | grep -v FOTO | tr -d '\r' | base64 -di > /tmp/foto.bin || true
+          python3 - <<'P'
+          d = open("/tmp/foto.bin", "rb").read(); i = d.find(b"\x89PNG")
+          if i >= 0: open("/tmp/foto.png", "wb").write(d[i:d.rfind(b"IEND") + 8])
+          print("foto:", len(d), i)
+          P
+          sed -i '/FOTO-INICIO/,/FOTO-FIM/d' /tmp/testar.log; tail -150 /tmp/testar.log | cut -c1-400
+          exit ${fim:-0}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: registro-ligar
-          path: /tmp/*.log
+          path: |
+            /tmp/*.log
+            /tmp/foto.*
       - if: always()
         uses: actions/upload-artifact@v4
         with:
