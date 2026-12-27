@@ -1,0 +1,83 @@
+name: chromium-pacote
+# Empacota o Chromium de uma rodada do chromium-ligar e abre ele no Xfce da página.
+on:
+  push:
+    branches: [chromium-nativo]
+    paths:
+      - pacotes/chromium-pacote/**
+      - testes/chromium-janela.passos.json
+      - .github/workflows/chromium-pacote.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pacote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-nada
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/dados
+          key: ff-dados-x11-1
+      - run: "[ ! -d /tmp/dados ] || nix copy --all --no-check-sigs --from file:///tmp/dados"
+      - name: Montar o pacote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$(cat pacotes/chromium-pacote/rodada)" -n chromium -D /tmp/chromium
+          export CHROMIUM_PASTA=/tmp/chromium
+          cp -rL "$(nix build -L --impure --no-write-lock-file .#chromium-repositorio --no-link --print-out-paths)" /tmp/repositorio
+          ls -l /tmp/repositorio/wasm32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chromium-apk
+          path: /tmp/repositorio/wasm32/chromium-*.apk
+          compression-level: 0
+          retention-days: 10
+      # A última página publicada, com o chromium a mais no repositório dela.
+      - name: Página com o chromium
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" -n site -D site
+          apk=$(nix build --no-link --print-out-paths --no-write-lock-file .#apk)/bin/apk
+          chmod -R u+w site
+          cp --no-preserve=mode /tmp/repositorio/wasm32/chromium-*.apk site/apk/wasm32/
+          rm site/apk/wasm32/Packages.adb
+          "$apk" --allow-untrusted mkndx --compression deflate:9 --description wasm-linux \
+            --pkgname-spec '${name}-${version}.${hash:16}.apk' \
+            --output site/apk/wasm32/Packages.adb site/apk/wasm32/*.apk
+          pacotes/assinar.sh site "$RUNNER_TEMP/teste.pem" "$apk"
+          ls -l site/apk/wasm32
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Janela no Xfce
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          node servir.js site 8080 & sleep 1
+          PASSOS=$(cat testes/chromium-janela.passos.json) node --experimental-websocket --no-warnings \
+            testes/tela.mjs http://127.0.0.1:8080/ 400 2>&1 | tee /tmp/janela.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: |
+            fotos
+            /tmp/janela.log

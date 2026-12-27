@@ -194,6 +194,29 @@
       };
 
       firefox = pkgs.callPackage ./pacotes/firefox.nix { };
+      # O Chromium já ligado vem de fora do Nix, em CHROMIUM_PASTA (--impure).
+      chromium-pronto = pkgs.stdenvNoCC.mkDerivation {
+        pname = "chromium";
+        version = "154.0.8037.57";
+        passthru.apk.depends = [ "gtk-dados" ];
+        src = builtins.path {
+          name = "chromium-pasta";
+          path = builtins.getEnv "CHROMIUM_PASTA";
+        };
+        nativeBuildInputs = [ pkgs.python3 ];
+        dontFixup = true;
+        installPhase = ''
+          p=$out/usr/lib/chromium
+          mkdir -p $p
+          cp *.pak $p/
+          python3 ${./pacotes/chromium-pacote/sem_nomes.py} content_shell $p/content_shell
+          chmod 755 $p/content_shell
+          install -Dm755 ${./pacotes/chromium-pacote/chromium} $out/bin/chromium
+          install -Dm644 ${./pacotes/chromium-pacote/chromium.desktop} $out/share/applications/chromium.desktop
+          install -Dm644 ${./pacotes/chromium-pacote/icone48.png} $out/share/icons/hicolor/48x48/apps/chromium.png
+          install -Dm644 ${./pacotes/chromium-pacote/icone128.png} $out/share/icons/hicolor/128x128/apps/chromium.png
+        '';
+      };
       firefox-pronto = pkgs.stdenvNoCC.mkDerivation {
         pname = "firefox";
         version = "153.9.0";
@@ -317,6 +340,10 @@
           };
           format = "ext4";
           size = "1G";
+        };
+        chromium-repositorio = apk.mkRepository {
+          name = "chromium";
+          packages = { inherit gtk-dados chromium-pronto; };
         };
         firefox-repositorio = apk.mkRepository {
           name = "firefox";

@@ -1,0 +1,9 @@
+#!/bin/sh
+# O content_shell, a versão mínima do Chromium. Na máquina não há fork(), por isso
+# tudo num processo só, nem placa de vídeo.
+export DISPLAY="${DISPLAY:-:0}"
+perfil=${CHROMIUM_PERFIL:-$HOME/.config/chromium}
+mkdir -p "$perfil"
+[ $# -gt 0 ] || set -- https://en.wikipedia.org/
+exec /usr/lib/chromium/content_shell --single-process --no-sandbox --no-zygote --disable-gpu \
+  --ozone-platform=x11 --data-path="$perfil" "$@"
