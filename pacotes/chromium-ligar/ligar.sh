@@ -8,7 +8,6 @@ cd "$src/out/maquina"
 zstd -dc "$1" | tar -x
 rm -rf "$src/build"; mv build "$src/build"
 ln -sfn "$(command -v python3)" "$src/third_party/cpython3/host/bin/python3"
-export LIGAR_MAIS="-Wl,--wrap=_ZNK5blink26TransformPaintPropertyNode17GetTransformCacheEv"
 export AR=$(command -v "$AR") MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$aqui/../chromium-nativo/ligacao.sh"
 . "$aqui/falta.sh"
 # PROVISÓRIO, até uma completa com o conserto do ICU: os dados de idioma inteiros.
@@ -23,6 +22,14 @@ fi
 sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
 ls -la content_shell
+# Conserta as chamadas de cauda que o LLVM gera erradas (ver binaryen.sh).
+recursos=
+for r in threads bulk-memory bulk-memory-opt mutable-globals sign-ext simd relaxed-simd multivalue \
+  nontrapping-float-to-int reference-types exception-handling extended-const \
+  call-indirect-overlong tail-call; do recursos="$recursos --enable-$r"; done
+mv content_shell antes
+time /tmp/binaryen/bin/wasm-opt --mvp-features $recursos -g --spill-pointers antes -o content_shell
+chmod 755 content_shell; rm antes; ls -la content_shell
 python3 - <<'P'
 d = open("content_shell", "rb").read(); i = 8
 def leb(i):

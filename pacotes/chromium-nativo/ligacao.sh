@@ -8,4 +8,4 @@ while [ "$n" -gt 0 ]; do
   case $a in -luuid) ;; *) set -- "$@" "$a" ;; esac
 done
 # Os nossos vêm primeiro: quando o Chromium define a mesma função, vale a nossa.
-exec "$MAQ_CXX_REAL" $FALTA_OBJETOS "$@" $X11_LIGAR -Wl,--allow-multiple-definition $LIGAR_MAIS
+exec "$MAQ_CXX_REAL" $FALTA_OBJETOS "$@" $X11_LIGAR -Wl,--allow-multiple-definition
