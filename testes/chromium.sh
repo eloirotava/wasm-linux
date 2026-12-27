@@ -8,7 +8,8 @@ cat >/tmp/pagina.html <<'H'
 <!doctype html><meta charset=utf-8><title>oi</title>
 <body style="font:28px sans-serif;background:linear-gradient(120deg,#0b3,#06c);color:#fff;padding:40px">
 <h1>Chromium nativo em wasm</h1><p id=p>sem JavaScript</p>
-<script>p.textContent = navigator.userAgent + " | 6x7=" + 6 * 7</script>
+<script>p.textContent = navigator.userAgent + " | 6x7=" + 6 * 7;
+console.log("PAGINA " + p.textContent)</script>
 H
 P=/usr/lib/chromium/content_shell
 ls -l /usr/lib/chromium
@@ -19,9 +20,15 @@ degrau() {
   echo "=== $nome: saiu com $fim em $(($(cut -d. -f1 /proc/uptime) - antes)) s"
   return $fim
 }
-SO="--single-process --no-sandbox --no-zygote --disable-gpu --ozone-platform=headless --headless --enable-logging=stderr --v=0 --data-path=/tmp/perfil"
-degrau texto 300 $P $SO --run-web-tests "file:///tmp/pagina.html" >/tmp/texto 2>&1 </dev/null
-tail -c 6000 /tmp/texto
+SO="--single-process --no-sandbox --no-zygote --disable-gpu --ozone-platform=headless --headless --enable-logging=stderr --data-path=/tmp/perfil"
+tenta() {
+  nome=$1; shift
+  degrau $nome 150 "$@" >/tmp/$nome 2>&1 </dev/null
+  head -c 5000 /tmp/$nome; echo; echo "... fim de $nome:"; tail -c 2500 /tmp/$nome
+}
+tenta janela $P $SO file:///tmp/pagina.html
+tenta janela_v1 $P $SO --v=1 file:///tmp/pagina.html
+tenta texto $P $SO --run-web-tests file:///tmp/pagina.html
 free -m
-grep -q '6x7=42' /tmp/texto || { echo "vm test guest failure: a página não apareceu"; exit 1; }
+grep -q 'PAGINA.*6x7=42' /tmp/janela /tmp/janela_v1 || { echo "vm test guest failure: a página não apareceu"; exit 1; }
 echo "::vm-test::pass"
