@@ -8,4 +8,5 @@ mkdir -p "$perfil"
 [ -d /dev/shm ] || mkdir -m 1777 /dev/shm
 [ $# -gt 0 ] || set -- https://en.wikipedia.org/
 exec /usr/lib/chromium/content_shell --single-process --no-sandbox --no-zygote --disable-gpu \
+  --disable-site-isolation-trials --disable-features=IsolateOrigins,site-per-process \
   --ozone-platform=x11 --data-path="$perfil" "$@"
