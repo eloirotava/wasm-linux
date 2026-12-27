@@ -102,6 +102,11 @@
       chromium-ambiente = escopo.callPackage ./pacotes/chromium-nativo {
         inherit (firefox-navegador) mmap;
       };
+      chromium = pkgs.runCommand "chromium" { } ''
+        mkdir -p $out/usr/lib
+        cp -r ${builtins.path { name = "chromium-pasta"; path = builtins.getEnv "CHROMIUM_PASTA"; }} $out/usr/lib/chromium
+        chmod -R u+w $out/usr/lib/chromium; chmod 755 $out/usr/lib/chromium/content_shell
+      '';
       # O d8 já compilado vem de fora do Nix, em D8_PASTA (--impure).
       d8 = pkgs.runCommand "d8" { } ''
         install -Dm755 ${builtins.path { name = "d8-pasta"; path = builtins.getEnv "D8_PASTA"; }}/d8 $out/bin/d8
@@ -334,6 +339,15 @@
           contents = [
             escopo.busybox
             spidermonkey
+          ];
+          cpus = 4;
+        };
+        chromium = escopo.vm-test.installedTest {
+          name = "caixas-chromium";
+          init = ./testes/chromium.sh;
+          contents = [
+            escopo.busybox
+            chromium
           ];
           cpus = 4;
         };

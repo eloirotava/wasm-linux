@@ -264,3 +264,14 @@ trocar("components/permissions/permission_request_manager.cc",
 trocar("sandbox/linux/seccomp-bpf-helpers/baseline_policy.cc",
        ("#if !defined(__LP64__)\n  if (sysno == __NR_fcntl64)", "#if !defined(__LP64__) && !defined(__wasm__)\n  if (sysno == __NR_fcntl64)"),
        ("#if !defined(__LP64__)\n  if (sysno == __NR_mmap2)", "#if !defined(__LP64__) && !defined(__wasm__)\n  if (sysno == __NR_mmap2)"))
+
+# ---- Certificados ----
+# Sem o NSS ninguém dizia de onde vêm as raízes: só as do próprio Chrome.
+trocar("net/cert/internal/system_trust_store.cc",
+       ("#if BUILDFLAG(USE_NSS_CERTS)\n\nstd::unique_ptr",
+        "#if defined(__wasm__)\n\nstd::unique_ptr<SystemTrustStore> CreateSslSystemTrustStoreChromeRoot(\n"
+        "    std::unique_ptr<TrustStoreChrome> chrome_root) {\n"
+        "  return CreateChromeOnlySystemTrustStore(std::move(chrome_root));\n}\n\n"
+        "#elif BUILDFLAG(USE_NSS_CERTS)\n\nstd::unique_ptr"))
+trocar("net/BUILD.gn",
+       ('    "cert/test_root_certs.cc",\n', '    "cert/test_root_certs.cc",\n    "cert/test_root_certs_builtin.cc",\n'))

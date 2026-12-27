@@ -77,6 +77,7 @@ configurar)
 compilar)
   cd src
   export MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$v8nosso/ligacao.sh"
+  . "$aqui/../chromium-ligar/falta.sh"
   # compilar tudo, ou compilar N: só a parte N dos arquivos, de 0 a 9. A 0 leva o
   # V8 inteiro; as outras dividem o resto pelo nome, para cada uma ter seu cache.
   touch /tmp/inicio
