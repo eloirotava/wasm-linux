@@ -1,0 +1,53 @@
+name: chromium-ligar
+on:
+  push:
+    branches: [chromium-nativo]
+    paths: ["pacotes/chromium-ligar/**", "testes/chromium.sh", ".github/workflows/chromium-ligar.yml"]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  ligar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          echo "rodada=$(cat pacotes/chromium-ligar/rodada)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v5
+        with:
+          name: objetos
+          path: /tmp/objetos
+          run-id: ${{ env.rodada }}
+          github-token: ${{ github.token }}
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: accept-flake-config = true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/kernel
+          key: kernel-nada
+          restore-keys: kernel-
+      - run: "[ ! -d /tmp/kernel ] || nix copy --all --no-check-sigs --from file:///tmp/kernel"
+      - name: Ligar
+        shell: bash
+        run: |
+          nix develop --no-write-lock-file .#chromium-ambiente --command bash pacotes/chromium-ligar/ligar.sh /tmp/objetos/objetos.tar.zst 2>&1 | tee /tmp/ligar.log | tail -80 | cut -c1-400
+      - name: Testar na máquina
+        shell: bash
+        run: |
+          mkdir -p /tmp/chromium; cd ~/cr/src/out/maquina; cp content_shell /tmp/chromium/
+          cp *.pak *.dat *.bin /tmp/chromium/ || true
+          ls -la /tmp/chromium; cd "$GITHUB_WORKSPACE"
+          CHROMIUM_PASTA=/tmp/chromium timeout 1800 nix build -L --impure --no-write-lock-file .#checks.x86_64-linux.chromium 2>&1 | tee /tmp/testar.log | tail -120 | cut -c1-400
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-ligar
+          path: /tmp/*.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium
+          path: /tmp/chromium

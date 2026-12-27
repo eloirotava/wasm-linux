@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Repete só a ligação do content_shell, com os objetos de uma rodada anterior.
+# uso: ligar.sh OBJETOS.tar.zst
+set -euo pipefail
+aqui=$(cd "$(dirname "$0")" && pwd); src=$HOME/cr/src
+mkdir -p "$src/out/maquina" "$src/third_party/cpython3/host/bin"
+cd "$src/out/maquina"
+zstd -dc "$1" | tar -x
+rm -rf "$src/build"; mv build "$src/build"
+ln -sfn "$(command -v python3)" "$src/third_party/cpython3/host/bin/python3"
+export AR=$(command -v "$AR") MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$aqui/../chromium-nativo/ligacao.sh"
+. "$aqui/falta.sh"
+time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
+ls -la content_shell
