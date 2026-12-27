@@ -10,5 +10,7 @@ rm -rf "$src/build"; mv build "$src/build"
 ln -sfn "$(command -v python3)" "$src/third_party/cpython3/host/bin/python3"
 export AR=$(command -v "$AR") MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$aqui/../chromium-nativo/ligacao.sh"
 . "$aqui/falta.sh"
+# Sem o gcc_link_wrapper.py do Chromium, que pede outros scripts da árvore.
+sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
 ls -la content_shell
