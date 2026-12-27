@@ -10,6 +10,14 @@ rm -rf "$src/build"; mv build "$src/build"
 ln -sfn "$(command -v python3)" "$src/third_party/cpython3/host/bin/python3"
 export AR=$(command -v "$AR") MAQ_CC=$(command -v "$CC") MAQ_CXX_REAL=$(command -v "$CXX") MAQ_CXX="$aqui/../chromium-nativo/ligacao.sh"
 . "$aqui/falta.sh"
+# PROVISÓRIO, até uma completa com o conserto do ICU: os dados de idioma inteiros.
+icu=$(find obj/third_party/icu -name '*icudtl_dat*.o'); echo "ICU: $icu"
+if [ -n "$icu" ] && [ "$(stat -c %s "$icu")" -lt 5000000 ]; then
+  curl -sfL "https://chromium.googlesource.com/chromium/deps/icu.git/+/6ebb40c594776cc2c21ea14df85a2a89a328b364/common/icudtl.dat?format=TEXT" | base64 -d > /tmp/icudtl.dat
+  nome=$("${NM:-nm}" "$icu" | sed -n 's/.* \(icudt[0-9]*_dat\)$/\1/p' | head -1); echo "símbolo: $nome"; ls -l /tmp/icudtl.dat
+  printf '__attribute__((aligned(16))) const unsigned char %s[] = {\n#embed "/tmp/icudtl.dat"\n};\n' "$nome" > /tmp/icu.c
+  "$CC" -std=c23 -O2 -w -matomics -mbulk-memory -c /tmp/icu.c -o "$icu"; ls -l "$icu"
+fi
 # Sem o gcc_link_wrapper.py do Chromium, que pede outros scripts da árvore.
 sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }

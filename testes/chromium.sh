@@ -11,6 +11,8 @@ cat >/tmp/pagina.html <<'H'
 <script>p.textContent = navigator.userAgent + " | 6x7=" + 6 * 7;
 console.log("PAGINA " + p.textContent)</script>
 H
+ip link set lo up 2>/dev/null || ifconfig lo 127.0.0.1 up
+export FONTCONFIG_FILE=$(find /etc/fonts /usr -name fonts.conf 2>/dev/null | head -1); echo "fontes: $FONTCONFIG_FILE"
 P=/usr/lib/chromium/content_shell
 ls -l /usr/lib/chromium
 degrau() {
