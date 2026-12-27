@@ -9,7 +9,8 @@ import sys
 
 NOME = rb"_ZN5cppgc8internal11GCInfoTraitI"
 # tipo 1 (dado), sinais com NO_STRIP (0x80) em dois bytes, tamanho, nome
-SIMBOLO = re.compile(rb"\x01([\x80-\xff])\x01(?=([\x00-\x7f]|[\x80-\xff][\x00-\x7f])" + NOME + rb")")
+SIMBOLO = re.compile(rb"\x01([\x80-\xff])\x01(?=([\x00-\x7f]|[\x80-\xff][\x00-\x7f])" + NOME + rb")", re.S)
+SEGMENTO = re.compile(rb"[\x80-\xff]{0,4}[\x00-\x7f]\x00\x10")
 total = arquivos = 0
 for caminho in sys.argv[1:]:
     with open(caminho, "r+b") as f:
@@ -21,7 +22,10 @@ for caminho in sys.argv[1:]:
         for x in SIMBOLO.finditer(m):
             t = x.group(2)
             tam = t[0] if len(t) == 1 else (t[0] & 127) | t[1] << 7
-            if m[x.end() + len(t) + tam - 9 : x.end() + len(t) + tam] == b"7gc_infoE":
+            fim = x.end() + len(t) + tam
+            # Na tabela de símbolos vêm depois segmento, posição 0 e tamanho 16. O
+            # nome também aparece na lista de COMDATs, que não pode ser mexida.
+            if m[fim - 9 : fim] == b"7gc_infoE" and SEGMENTO.match(m, fim):
                 n += 1
                 m[x.end() - 1] = 0  # mesmo tamanho: o byte alto vira zero
         total += n

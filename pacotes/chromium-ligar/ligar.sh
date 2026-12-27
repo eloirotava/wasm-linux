@@ -23,3 +23,19 @@ find obj -name '*.o' -print0 -o -name '*.a' -print0 | xargs -0 -n 4000 -P 4 pyth
 sed -i 's#^.*gcc_link_wrapper.py[^-]*--output=[^ ]* -- ##' comando-de-ligar; cut -c1-120 comando-de-ligar
 time bash -c "$(cat comando-de-ligar)" || { ls -la; exit 1; }
 ls -la content_shell
+python3 - <<'P'
+d = open("content_shell", "rb").read(); i = 8
+def leb(i):
+    r = s = 0
+    while True:
+        b = d[i]; i += 1; r |= (b & 127) << s; s += 7
+        if b < 128: return r, i
+while i < len(d):
+    t = d[i]; n, j = leb(i + 1)
+    if t == 11:
+        c, k = leb(j)
+        for x in range(c):
+            f, k = leb(k)
+            assert f == 1; n2, k = leb(k); print("dados", x, n2); k += n2
+    i = j + n
+P
