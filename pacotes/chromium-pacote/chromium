@@ -4,6 +4,8 @@
 export DISPLAY="${DISPLAY:-:0}"
 perfil=${CHROMIUM_PERFIL:-$HOME/.config/chromium}
 mkdir -p "$perfil"
+# Memória compartilhada: sem a pasta ele não abre.
+[ -d /dev/shm ] || mkdir -m 1777 /dev/shm
 [ $# -gt 0 ] || set -- https://en.wikipedia.org/
 exec /usr/lib/chromium/content_shell --single-process --no-sandbox --no-zygote --disable-gpu \
   --ozone-platform=x11 --data-path="$perfil" "$@"
