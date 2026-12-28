@@ -12,14 +12,15 @@ const T = {
   fib27: () => fib(27),
   ordenar: () => Array.from({length: 1e5}, (_, i) => i * 7919 % 100003).sort((a, b) => a - b),
   vetor: () => { const a = new Float64Array(3e5); let s = 0; for (let k = 0; k < 5; k++) for (let i = 0; i < a.length; i++) { a[i] = a[i] * .5 + i; s += a[i]; } return s; },
-  texto: () => { let s = texto.repeat(3000), n = 0; for (const m of s.matchAll(/\b(\p{L})(\p{L}+)\b/gu)) n += m[2].length; return s.split(" ").map((x) => x.toUpperCase()).join("-").length + n; },
+  texto: () => { let s = texto.repeat(3000), n = 0; for (const m of s.matchAll(/([^\s.,])([^\s.,]+)/g)) n += m[2].length; return s.split(" ").map((x) => x.toUpperCase()).join("-").length + n; },
   json: () => { const o = Array.from({length: 2e4}, (_, i) => ({i, nome: "poço " + i, v: [i, i / 3]})); return JSON.parse(JSON.stringify(o)).length; },
   objetos: () => { const m = new Map(); for (let i = 0; i < 1e5; i++) m.set("k" + i % 5000, {a: i, b: (m.get("k" + i % 5000)?.a ?? 0) + 1}); return m.size; },
   dom: () => { let s = ""; for (let i = 0; i < 3000; i++) s += `<div class=c>item ${i}</div>`; d.innerHTML = s; let t = 0; for (let i = 0; i < 5; i++) { d.style.width = 650 + i * 10 + "px"; t += d.lastChild.offsetTop; } return t; },
   canvas: () => { const g = c.getContext("2d"); for (let i = 0; i < 1500; i++) { g.fillStyle = `hsl(${i % 360} 80% 50%)`; g.beginPath(); g.arc(i * 37 % 600, i * 53 % 300, 14, 0, 7); g.fill(); } return g.getImageData(0, 0, 600, 300).data[5]; },
 };
+const tem = (f) => { try { return f() ? 1 : 0 } catch { return 0 } };
 (async () => {
-  await quadro(); await quadro(); await manda("pronto", innerWidth + "x" + innerHeight); await espera(6000);
+  await quadro(); await quadro(); await manda("pronto", innerWidth + "x" + innerHeight); await manda("tem_p", tem(() => new RegExp("\\p{L}", "u").test("é"))); await manda("tem_intl", tem(() => new Intl.DateTimeFormat("pt-BR").format(0))); await espera(6000);
   for (const [k, f] of Object.entries(T)) {
     const t = []; for (let i = 0; i < 3; i++) { const a = performance.now(); globalThis.lixo = f(); t.push(Math.round(performance.now() - a)); await espera(60); }
     await manda(k, t.sort((a, b) => a - b)[1]);
