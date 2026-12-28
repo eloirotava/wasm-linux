@@ -198,7 +198,10 @@
       chromium-pronto = pkgs.stdenvNoCC.mkDerivation {
         pname = "chromium";
         version = "154.0.8037.57";
-        passthru.apk.depends = [ "gtk-dados" ];
+        passthru.apk = {
+          version = "154.0.8037.57-r1";
+          depends = [ "gtk-dados" ];
+        };
         src = builtins.path {
           name = "chromium-pasta";
           path = builtins.getEnv "CHROMIUM_PASTA";
