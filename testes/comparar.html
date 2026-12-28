@@ -2,7 +2,7 @@
 <style>body{margin:8px;font:16px sans-serif}#r{width:700px;height:380px;overflow:auto;border:1px solid}#d{width:700px;height:380px;overflow:hidden;position:relative}.c{float:left;padding:2px;margin:1px;border:1px solid #08f;border-radius:4px;background:linear-gradient(#fff,#def)}</style>
 <div id=r></div><div id=d></div><canvas id=c width=600 height=300></canvas>
 <script>
-const manda = (k, v) => fetch("/cgi-bin/r?" + k + "=" + v, {cache: "no-store"});
+const manda = (k, v) => fetch("/r?" + k + "=" + v, {cache: "no-store"});
 const espera = (ms) => new Promise((r) => setTimeout(r, ms)), quadro = () => new Promise(requestAnimationFrame);
 const texto = "O poço produz óleo, gás e água pela coluna até a plataforma. ";
 let h = ""; for (let i = 0; i < 400; i++) h += `<p><b>${i}</b> ${texto.repeat(3)}<a href=#>link ${i}</a></p>`;
