@@ -23,8 +23,13 @@ echo "MEDIDA $1 $2 abrir=$(grep -m1 pronto= /tmp/res | awk -v i=$i '{printf "%.1
 grep -q fim= /tmp/res || tail -5 /tmp/$1.log
 kill -9 $p; killall -9 firefox content_shell 2>/dev/null; sleep 1
 '''
+def arquivo(nome, t):
+    # A máquina recusa uma linha de comando longa: vai em pedaços.
+    t = b(t); n = 1200
+    return [["roda", f"echo {t[i:i+n]} >{'>' if i else ''}/tmp/b64"] for i in range(0, len(t), n)] + [["confere", f"base64 -d /tmp/b64 >{nome} && echo gravado", "gravado"]]
 P = [["confere", "apk update && apk add xfce4 firefox chromium && echo instalado", "instalado"],
-     ["roda", f"echo {b(srv)} | base64 -d >/bin/srv; echo {b(mede)} | base64 -d >/bin/mede; chmod 755 /bin/srv /bin/mede; echo {b(pagina)} | base64 -d >/tmp/comparar.html; ip link set lo up; (tcpsvd -c 20 127.0.0.1 8000 /bin/srv >/dev/null 2>&1 </dev/null &); sleep 1; df -h / | tail -1"],
+     *arquivo("/bin/srv", srv), *arquivo("/bin/mede", mede), *arquivo("/tmp/comparar.html", pagina),
+     ["roda", "chmod 755 /bin/srv /bin/mede; ip link set lo up; (tcpsvd -c 20 127.0.0.1 8000 /bin/srv >/tmp/srv.log 2>&1 </dev/null &); sleep 1; cat /tmp/srv.log; df -h / | tail -1"],
      ["confere", "wget -qO- 127.0.0.1:8000/comparar.html | wc -c; wget -qO- '127.0.0.1:8000/r?teste=1'; cat /tmp/res", "ok[^]* teste=1"],
      ["tela"], ["espera", 10000]]
 for i, n in enumerate("firefox chromium chromium firefox firefox chromium".split()):
