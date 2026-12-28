@@ -356,3 +356,40 @@ std::unique_ptr<GbmBuffer> GBMSupportX11::CreateBufferFromHandle(
 
 }  // namespace ui
 """)
+
+# ---- Barra de endereço ----
+# O content_shell trata tudo como endereço. O que não parece um vira pesquisa.
+trocar("content/shell/browser/shell_platform_delegate_views.cc",
+       ('#include "base/strings/utf_string_conversions.h"\n',
+        '#include "base/strings/escape.h"\n#include "base/strings/string_util.h"\n'
+        '#include "base/strings/utf_string_conversions.h"\n'),
+       ("""      std::string text = base::UTF16ToUTF8(url_entry_->GetText());
+      GURL url(text);
+      if (!url.has_scheme()) {
+        url = GURL(std::string("http://") + text);
+        url_entry_->SetText(base::ASCIIToUTF16(url.spec()));
+      }
+""", """      const std::string digitado = base::UTF16ToUTF8(url_entry_->GetText());
+      const std::string text(
+          base::TrimWhitespaceASCII(digitado, base::TRIM_ALL));
+      if (text.empty()) {
+        return true;
+      }
+      bool completo = text.find("://") != std::string::npos;
+      for (const char* esquema : {"about:", "blob:", "chrome:", "data:",
+                                  "file:", "javascript:", "view-source:"}) {
+        completo = completo || base::StartsWith(
+            text, esquema, base::CompareCase::INSENSITIVE_ASCII);
+      }
+      const std::string nome = text.substr(0, text.find_first_of("/?#"));
+      const bool endereco =
+          text.find(' ') == std::string::npos &&
+          (nome.find('.') != std::string::npos ||
+           nome.find(':') != std::string::npos || nome == "localhost");
+      GURL url(completo ? text : "http://" + text);
+      if (!url.is_valid() || (!completo && !endereco)) {
+        url = GURL("https://www.google.com/search?q=" +
+                   base::EscapeQueryParamValue(text, /*use_plus=*/true));
+      }
+      url_entry_->SetText(base::ASCIIToUTF16(url.spec()));
+"""))
