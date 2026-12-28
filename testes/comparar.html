@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><title>comparar</title>
+<style>body{margin:8px;font:16px sans-serif}#r{width:700px;height:380px;overflow:auto;border:1px solid}#d{width:700px;height:380px;overflow:hidden;position:relative}.c{float:left;padding:2px;margin:1px;border:1px solid #08f;border-radius:4px;background:linear-gradient(#fff,#def)}</style>
+<div id=r></div><div id=d></div><canvas id=c width=600 height=300></canvas>
+<script>
+const manda = (k, v) => fetch("/cgi-bin/r?" + k + "=" + v, {cache: "no-store"});
+const espera = (ms) => new Promise((r) => setTimeout(r, ms)), quadro = () => new Promise(requestAnimationFrame);
+const texto = "O poço produz óleo, gás e água pela coluna até a plataforma. ";
+let h = ""; for (let i = 0; i < 400; i++) h += `<p><b>${i}</b> ${texto.repeat(3)}<a href=#>link ${i}</a></p>`;
+r.innerHTML = h;
+const fib = (n) => n < 2 ? n : fib(n - 1) + fib(n - 2);
+const T = {
+  fib27: () => fib(27),
+  ordenar: () => Array.from({length: 1e5}, (_, i) => i * 7919 % 100003).sort((a, b) => a - b),
+  vetor: () => { const a = new Float64Array(3e5); let s = 0; for (let k = 0; k < 5; k++) for (let i = 0; i < a.length; i++) { a[i] = a[i] * .5 + i; s += a[i]; } return s; },
+  texto: () => { let s = texto.repeat(3000), n = 0; for (const m of s.matchAll(/\b(\p{L})(\p{L}+)\b/gu)) n += m[2].length; return s.split(" ").map((x) => x.toUpperCase()).join("-").length + n; },
+  json: () => { const o = Array.from({length: 2e4}, (_, i) => ({i, nome: "poço " + i, v: [i, i / 3]})); return JSON.parse(JSON.stringify(o)).length; },
+  objetos: () => { const m = new Map(); for (let i = 0; i < 1e5; i++) m.set("k" + i % 5000, {a: i, b: (m.get("k" + i % 5000)?.a ?? 0) + 1}); return m.size; },
+  dom: () => { let s = ""; for (let i = 0; i < 3000; i++) s += `<div class=c>item ${i}</div>`; d.innerHTML = s; let t = 0; for (let i = 0; i < 5; i++) { d.style.width = 650 + i * 10 + "px"; t += d.lastChild.offsetTop; } return t; },
+  canvas: () => { const g = c.getContext("2d"); for (let i = 0; i < 1500; i++) { g.fillStyle = `hsl(${i % 360} 80% 50%)`; g.beginPath(); g.arc(i * 37 % 600, i * 53 % 300, 14, 0, 7); g.fill(); } return g.getImageData(0, 0, 600, 300).data[5]; },
+};
+(async () => {
+  await quadro(); await quadro(); await manda("pronto", innerWidth + "x" + innerHeight); await espera(6000);
+  for (const [k, f] of Object.entries(T)) {
+    const t = []; for (let i = 0; i < 3; i++) { const a = performance.now(); globalThis.lixo = f(); t.push(Math.round(performance.now() - a)); await espera(60); }
+    await manda(k, t.sort((a, b) => a - b)[1]);
+  }
+  d.replaceChildren(); r.scrollTop = 0; await espera(800);
+  let n = 0, pior = 0, a = performance.now(), u = a; const ini = a;
+  while (u - ini < 4000) { r.scrollTop += 24; await quadro(); a = performance.now(); pior = Math.max(pior, a - u); u = a; n++; }
+  await manda("rolagem_qps", (n / ((u - ini) / 1000)).toFixed(1)); await manda("pior_quadro", Math.round(pior));
+  await manda("fim", 1);
+})();
+</script>
